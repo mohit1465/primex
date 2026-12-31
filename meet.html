@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<title>PrimeX Meet</title><body class="meet">
+<section class="sky"><canvas aria-hidden="true"></canvas><header><a href="./" class="brand"><i data-icon="layers"></i>PrimeX</a><a href="./">Back to dashboard</a></header></section>
+<main><div class="camera"></div><h1>PrimeX Meet</h1>
+<div id="lobby">
+<p>Start a video call or join someone’s room.</p>
+<button class="primary" id="new"><i data-icon="plus"></i>New meeting</button>
+<form><label for="code">Meeting code or invite link</label><div class="bar"><input id="code" required autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx"><button>Join</button></div></form>
+</div>
+<div id="room" hidden>
+<p>Share this link with the people you want to invite.</p>
+<label>Meeting link<input id="invite" readonly></label>
+<button id="copy"><i data-icon="link-2"></i>Copy invite link</button>
+<p>Meeting code <strong></strong></p>
+<a class="primary" id="start" rel="noreferrer">Continue to Jitsi Meet <i data-icon="arrow-up-right"></i></a>
+<a href="meet.html">Choose another room</a>
+</div>
+<output role="status"></output>
+<footer>Freifunk München hosts these public Jitsi calls. The first person to enter moderates. Share your link only with invited guests.</footer></main>
+<script src="icons.js"></script><script src="scene.js"></script><script src="app.js"></script></body></html>
+

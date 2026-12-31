@@ -1,20 +1,16 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PrimeX · Dashboard</title><link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css">
+<title>PrimeX · Workspace</title>
 <body>
-<aside>
-<strong><span class="logo"><i data-icon="layers"></i></span>PrimeX</strong>
-<nav><button data-view="Dashboard" class="active"><i data-icon="layout-dashboard"></i>Dashboard</button><button data-view="Favorites"><i data-icon="star"></i>Favorites</button><button data-view="Recent"><i data-icon="history"></i>Recent</button></nav>
-<div class="profile"><b>M</b>Mohit</div>
-</aside>
+<section class="sky"><canvas aria-hidden="true"></canvas>
+<header><a href="./" class="brand"><i data-icon="layers"></i>PrimeX</a><button id="theme" aria-label="Switch theme"><i data-icon="sun"></i></button><b>M</b></header>
+<div class="intro"><div id="date"></div><h1></h1><time></time></div></section>
 <main>
-<header><label><i data-icon="search"></i><input type="search" placeholder="Search tools..." aria-label="Search tools"><kbd>/</kbd></label>
-<button id="theme" aria-label="Switch theme"><i data-icon="moon"></i></button>
-<button class="primary" id="add"><i data-icon="plus"></i>Add tool</button></header>
-<section class="hero"><div id="date"></div><h1></h1><span>What would you like to work on today?</span></section>
-<section class="bar"><h2>All tools</h2><small></small><label><select aria-label="Category"><option>All categories</option><option>Productivity</option><option>Developer</option><option>Design</option><option>Writing</option><option>Utilities</option><option>Other</option></select><i data-icon="chevron-down"></i></label>
-<div class="switch"><button aria-label="Grid view"><i data-icon="grid-2x2"></i></button><button aria-label="List view"><i data-icon="list"></i></button></div></section>
-<div id="cards"></div>
-</main>
-<dialog aria-labelledby="title"><button class="close" aria-label="Close"><i data-icon="x"></i></button><h2 id="title"></h2><div id="body"></div></dialog>
-<script src="icons.js"></script><script src="app.js"></script></body></html>
+<div class="bar"><h2>My tools</h2><label><i data-icon="search"></i><input type="search" placeholder="Search tools" aria-label="Search tools"><kbd>/</kbd></label>
+<button id="add"><i data-icon="plus"></i>Add shortcut</button></div>
+<nav><button class="active">All tools</button><button><i data-icon="star"></i>Favorites</button><button><i data-icon="history"></i>Recent</button></nav>
+<div id="cards"></div></main>
+<dialog aria-labelledby="title"><button class="close" aria-label="Close"><i data-icon="x"></i></button><h2 id="title">Add shortcut</h2>
+<form><label>Name<input required maxlength="45" placeholder="My tool"></label><label>Website URL<input required type="url" placeholder="https://example.com"></label><button class="primary">Save shortcut</button></form></dialog>
+<script src="icons.js"></script><script src="scene.js"></script><script src="app.js"></script></body></html>
