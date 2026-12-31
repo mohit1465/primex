@@ -4,45 +4,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.datase
 const state=JSON.parse(localStorage.getItem('primex')||'{"dark":true,"links":[],"stars":[],"recent":[]}')
 const save=()=>localStorage.setItem('primex',JSON.stringify(state))
 document.body.classList.toggle('light',!state.dark)
-if($('#lobby')) meeting()
-else dashboard()
-
-function meeting(){
- const code=$('#code'), status=$('output')
- const format=value=>value.toLowerCase().replaceAll('-','')
- function enter(value){
-  const id=format(value)
-  if(!/^[a-f0-9]{16}$/.test(id)){
-   status.textContent='Enter a valid PrimeX meeting code or invite link.'
-   return
-  }
-  const pretty=id.match(/.{4}/g).join('-')
-  history.replaceState(null,'','#'+pretty)
-  $('#lobby').hidden=true
-  $('#room').hidden=false
-  status.textContent=''
-  $('#invite').value=location.href
-  $('strong').textContent=pretty
-  $('#start').href='https://meet.ffmuc.net/PrimeXRoom'+id
- }
- $('#new').onclick=()=>enter(crypto.randomUUID().replaceAll('-','').slice(-16))
- $('form').onsubmit=e=>{
-  e.preventDefault()
-  let value=code.value.trim()
-  if(value.startsWith(location.href.split('#')[0]+'#'))value=value.split('#')[1]
-  enter(value)
- }
- $('#copy').onclick=async()=>{
-  try{
-   await navigator.clipboard.writeText($('#invite').value)
-   status.textContent='Invite link copied.'
-  }catch{
-   $('#invite').select()
-   status.textContent='Copy the selected link manually.'
-  }
- }
- if(location.hash)enter(location.hash.slice(1))
-}
+if(!document.querySelector('#lobby')) dashboard()
 
 function dashboard(){
  const grid=$('#cards'), search=$('input'), modal=$('dialog')
@@ -114,4 +76,5 @@ function dashboard(){
  }
  render()
 }
+
 

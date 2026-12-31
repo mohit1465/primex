@@ -1,23 +1,32 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="meet.css">
 <title>PrimeX Meet</title><body class="meet">
 <section class="sky"><canvas aria-hidden="true"></canvas><header><a href="./" class="brand"><i data-icon="layers"></i>PrimeX</a><a href="./">Back to dashboard</a></header></section>
 <main><div class="camera"></div><h1>PrimeX Meet</h1>
 <div id="lobby">
 <p>Start a video call or join someone’s room.</p>
 <button class="primary" id="new"><i data-icon="plus"></i>New meeting</button>
-<form><label for="code">Meeting code or invite link</label><div class="bar"><input id="code" required autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx"><button>Join</button></div></form>
+<form id="find"><label for="code">Meeting code or invite link</label><div class="bar"><input id="code" required autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx"><button>Join</button></div></form>
 </div>
 <div id="room" hidden>
-<p>Share this link with the people you want to invite.</p>
-<label>Meeting link<input id="invite" readonly></label>
-<button id="copy"><i data-icon="link-2"></i>Copy invite link</button>
-<p>Meeting code <strong></strong></p>
-<a class="primary" id="start" rel="noreferrer">Continue to Jitsi Meet <i data-icon="arrow-up-right"></i></a>
+<div class="bar"><input aria-label="Meeting link" id="invite" readonly><button id="copy"><i data-icon="link-2"></i>Copy link</button></div>
+<form id="join"><label for="name">Your display name</label><input id="name" autocomplete="nickname" placeholder="Enter your name" maxlength="32" required>
+<div class="options"><button type="button" id="audio"></button><button type="button" id="video"></button></div>
+<button class="primary" id="start">Join meeting</button></form>
 <a href="meet.html">Choose another room</a>
 </div>
 <output role="status"></output>
-<footer>Freifunk München hosts these public Jitsi calls. The first person to enter moderates. Share your link only with invited guests.</footer></main>
-<script src="icons.js"></script><script src="scene.js"></script><script src="app.js"></script></body></html>
+<footer>Made for small groups. Anyone with the link can join. Browsers connect directly using public signaling and STUN services. Some networks may block calls.</footer></main>
+<section id="call" hidden>
+<header><div class="brand"><i data-icon="layers"></i>PrimeX Meet</div><span id="count"></span><button id="share"><i data-icon="link-2"></i>Invite</button></header>
+<div id="space"><div id="tiles"></div>
+<aside hidden><div class="bar"><h2>Chat</h2><button id="close" aria-label="Close chat"><i data-icon="x"></i></button></div>
+<div id="messages" role="log"></div>
+<form id="chat" class="bar"><input maxlength="1000" aria-label="Message" placeholder="Message everyone" required><button aria-label="Send"><i data-icon="send"></i></button></form></aside></div>
+<div id="notice" role="status"></div>
+<div id="controls"><button id="mic"></button><button id="cam"></button><button id="screen" title="Share screen" aria-label="Share screen"><i data-icon="monitor-up"></i></button><button id="toggle" title="Chat" aria-label="Chat"><i data-icon="message-square"></i></button><button id="leave" title="Leave meeting" aria-label="Leave meeting"><i data-icon="phone-off"></i></button></div>
+</section>
+<script src="icons.js?v=2"></script><script src="scene.js"></script><script src="app.js?v=2"></script>
+<script src="peerjs.min.js"></script><script src="meet.js"></script></body></html>
 
