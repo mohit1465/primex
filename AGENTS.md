@@ -16,3 +16,7 @@ Use this design direction for every new tool and every UI change in this reposit
 
 Keep the app static under GitHub Pages /primex/ with relative URLs, no self-managed backend or secrets. Register tools in app.js with a stable ID and a separate page opened in a new tab. Preserve saved shortcuts and storage keys. Never publish private user reference files.
 
+
+## Meeting and motion preferences
+
+Keep the desktop header full width. The right sidebar runs from below it to the bottom. Group mic and camera on the left, with other controls on the right. Use pill.js for multi-choice pill groups, with a sliding, stretching selected surface and reduced-motion fallback. Keep presentation, webcam, and microphone controls independent. Personal captions must include speaker labels and remain usable with the viewer muted.

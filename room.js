@@ -120,17 +120,7 @@ setInterval(()=>{
 },350)
 function focusLayout(){
  const mode=$('#layout').value
- const target=pinned||(mode!=='Grid'&&tiles.querySelector('.presenting'))||(mode==='Speaker'&&speaker?.isConnected&&speaker)||(['Focus','Speaker'].includes(mode)&&(tiles.children[1]||tiles.firstElementChild))
- const focus=!!target&&tiles.children.length>1
- tiles.classList.toggle('focused',focus)
- tiles.classList.toggle('trio',!focus&&tiles.children.length===3)
- tiles.style.setProperty('--others',Math.max(1,tiles.children.length-1))
- for(const el of tiles.children){
-  el.classList.toggle('focus',focus&&target===el)
-  const pin=el.querySelector('button')
-  pin.classList.toggle('selected',pinned===el)
-  pin.setAttribute('aria-pressed',String(pinned===el))
- }
+ arrangeViews(mode,speaker)
 }
 function entry(parent,name,text){
  const line=document.createElement('div'), by=document.createElement('strong'), stamp=document.createElement('small'), body=document.createElement('p')
@@ -178,6 +168,7 @@ function roomUpdate(){
 function roster(){
  const list=$('#roster')
  list.replaceChildren()
+ if(isHost())waitingRows(list)
  for(const [id,p] of [[peer?.id,{name:nameTag+' (you)',raised,muted:!on.audio}],...peers]){
   const row=document.createElement('div'), label=document.createElement('span'), avatar=document.createElement('b')
   avatar.textContent=Array.from(p.name||'…')[0].toUpperCase()
@@ -197,7 +188,7 @@ function roster(){
   list.append(row)
  }
  if(isHost()){
-  const lock=button('Lock room',()=>{locked=!locked;roster()})
+  const lock=button('Lock room',()=>{locked=!locked;if(!locked)admitAll();roster()})
   lock.setAttribute('role','switch');lock.setAttribute('aria-checked',String(locked))
   list.append(lock,button('Mute everyone else',()=>broadcast({type:'mute'})),
    button('End meeting for all',()=>{
@@ -238,6 +229,7 @@ function wipe(){lines=[];repaint()}
 wipe()
 function present(value){
  if(value&&display)$('#screen').click()
+ $('#stageGrid').hidden=value
  if(!value&&stage.classList.contains('expanded'))$('#expand').click()
  boardView.hidden=!value
  tiles.classList.toggle('behind',value)

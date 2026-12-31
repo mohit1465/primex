@@ -26,50 +26,6 @@ function download(url,name){
 }
 $('#save').onclick=()=>download(board.toDataURL(),'PrimeX-board.png')
 
-let recognition,captionTimer
-function caption(name,text){
- entry($('#entries'),name,text)
- $('#export').disabled=false
- if(!$('#showCC').checked)return
- $('#caption').textContent=name+': '+text
- clearTimeout(captionTimer)
- captionTimer=setTimeout(()=>$('#caption').textContent='',5500)
-}
-function stopSpeech(){
- const service=recognition
- recognition=null
- service?.abort()
- $('#listen').textContent='Start captions'
-}
-$('#cc').onclick=()=>menu('speech','Live captions')
-$('#listen').onclick=()=>{
- if(recognition){stopSpeech();return}
- const Service=window.SpeechRecognition||window.webkitSpeechRecognition
- if(!Service||!on.audio){problem.textContent='Use a supported browser and turn on your microphone.';return}
- const service=new Service()
- recognition=service
- service.continuous=true;service.lang=$('#lang').value
- service.onresult=e=>{
-  if(!on.audio||recognition!==service)return
-  for(let i=e.resultIndex;i<e.results.length;i++){
-   const text=e.results[i][0].transcript.slice(0,450)
-   caption('You',text);broadcast({type:'caption',text})
-  }
- }
- service.onerror=e=>{
-  if(recognition===service){
-   stopSpeech()
-   feedback('Captions stopped: '+e.error)
-  }
- }
- service.onend=()=>{if(recognition===service)stopSpeech()}
- try{
-  service.start()
-  $('#listen').textContent='Stop captions'
-  panel.close()
-  feedback('Sharing your speech captions.')
- }catch{stopSpeech();problem.textContent='Speech recognition unavailable.'}
-}
 function receive(id,p,data){
  if(id===host){
   if(['end','remove','locked'].includes(data.type)){
@@ -80,7 +36,7 @@ function receive(id,p,data){
  }
  if(!p.name)return
  if(data.type==='reaction'&&reactions.includes(data.emoji))react(p.name,data.emoji)
- if(data.type==='caption'&&typeof data.text==='string')caption(p.name,data.text.slice(0,450))
+ receivePresentation(id,p,data)
  receiveRoom(id,p,data)
 }
 
@@ -91,6 +47,7 @@ function compose(source){
  const c=canvas.getContext('2d')
  function render(){
   if(!boardView.hidden&&(source==='all'||source==='screen')){c.drawImage(board,0,0);return}
+  if(!presentation.hidden&&(source==='all'||source==='screen')){drawPresentation(c);return}
   const list=source==='all'?[...tiles.children]:[source==='screen'?tiles.querySelector('.presenting'):source]
   const cols=Math.ceil(Math.sqrt(list.length)),w=1280/cols,h=720/Math.ceil(list.length/cols)
   c.fillStyle='#101426';c.fillRect(0,0,1280,720)
@@ -123,7 +80,7 @@ $('#pop').onclick=async()=>{
  const value=$('#source').value
  const target=value==='self'?me:peers.get(value)?.el||value
  if(!document.pictureInPictureEnabled){problem.textContent='Picture in picture is unavailable here.';return}
- if(value==='screen'&&boardView.hidden&&!tiles.querySelector('.presenting')){problem.textContent='Nobody is presenting yet.';return}
+ if(value==='screen'&&presentation.hidden&&boardView.hidden&&!tiles.querySelector('.presenting')){problem.textContent='Nobody is presenting yet.';return}
  if(typeof target==='string'&&!['screen','all'].includes(target))return
  const composite=compose(target)
  const video=document.createElement('video')
@@ -168,6 +125,8 @@ $('#savecall').onclick=()=>{
  }catch{grid.close();problem.textContent='Recording is unavailable in this browser.'}
 }
 function teardown(){
+ closePresentation()
+ clearWaiting()
  session++
  meter=null
  stopSpeech()

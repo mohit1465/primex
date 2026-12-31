@@ -40,7 +40,7 @@ const paint=processed.getContext('2d')
 const processedTrack=processed.captureStream(24).getVideoTracks()[0]
 let segmenter,background,effect='none',working=false
 function videoTrack(){
- return display?.getVideoTracks()[0]||(!on.video?silentVideo:effect==='none'?local.getVideoTracks()[0]:processedTrack)
+ return (!on.video?silentVideo:effect==='none'?local.getVideoTracks()[0]:processedTrack)
 }
 function crop(ctx,img){
  const w=img.videoWidth||img.width,h=img.videoHeight||img.height
@@ -121,7 +121,7 @@ function routeAudio(){
  }
  if(display?.getAudioTracks().length){
   screenNode=audioContext.createMediaStreamSource(display)
-  screenNode.connect(mix)
+  screenNode.connect(recordMix)
  }
 }
 function disconnectAudio(p){p.node?.disconnect()}
@@ -176,7 +176,7 @@ async function source(kind,enable,id=''){
    devicePreview()
   }
   if(kind==='audio'){
-   stopSpeech()
+   detachSpeech("self")
    if(enable){
     audioContext??=new AudioContext()
     meter=analyze(audioContext.createMediaStreamSource(local))
@@ -203,6 +203,7 @@ async function previewDevices(){
  finally{$('#start').disabled=false}
 }
 $('#screen').onclick=async()=>{
+ if(!display&&!presentation.hidden)return feedback('Another participant is already presenting.')
  if(!boardView.hidden&&!display)return feedback('Stop sharing the whiteboard before presenting your screen.')
  try{
   if(display){
@@ -217,6 +218,7 @@ $('#screen').onclick=async()=>{
    }
    display.getVideoTracks()[0].onended=()=>{if(display)$('#screen').click()}
   }
+  switchShare()
   $('#screen').classList.toggle('selected',!!display)
   $('#screen').title=display?'Stop sharing':'Share screen and available audio'
   $('#screen').setAttribute('aria-label',$('#screen').title)

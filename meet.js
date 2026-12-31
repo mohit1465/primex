@@ -76,7 +76,7 @@ function bind(el,stream,mute=false){
   el.onclick=()=>video.play().then(()=>{feedback('');el.onclick=null})
  })
 }
-const info=()=>({name:nameTag,audio:on.audio,video:on.video||!!display,screen:!!display})
+const info=()=>({name:nameTag,audio:on.audio,video:on.video,screen:false})
 function broadcast(data){
  for(const p of peers.values())if(p.conn.open)p.conn.send(data)
 }
@@ -112,23 +112,22 @@ $('#chat').onsubmit=e=>{
 // Every pair has its own media and data connections.
 function link(id){
  if(finished||id===peer.id||peers.has(id))return
- attach(peer.connect(id,{reliable:true,metadata:{key},serialization:'json'}),true)
+ attach(peer.connect(id,{reliable:true,metadata:{key,name:nameTag},serialization:'json'}),true)
 }
-function attach(conn,initiator){
+function attach(conn,initiator,admit=false){
  const id=conn.peer
  if(finished||peers.has(id)||(!initiator&&conn.metadata?.key!==key)){
   conn.close()
   return
  }
- if(isHost()&&locked){
-  conn.on('open',()=>{conn.send({type:'locked'});setTimeout(()=>conn.close(),500)})
-  return
- }
+ if(isHost()&&locked&&!admit)return queueGuest(conn)
  const p={conn}
  peers.set(id,p)
  const drop=()=>{
   if(peers.get(id)!==p)return
   peers.delete(id)
+  detachSpeech(id)
+  endPeerSharing(p)
   disconnectAudio(p)
   p.cursor?.remove()
   if(pinned===p.el)pinned=null
@@ -143,8 +142,8 @@ function attach(conn,initiator){
  }
  conn.on('close',drop)
  conn.on('error',drop)
- setTimeout(()=>{if(!p.el)drop()},20000)
- conn.on('open',()=>{
+ setTimeout(()=>{if(!p.el&&!p.waiting)drop()},20000)
+ function welcome(){
   conn.send({type:'state',...info()})
   if(raised)conn.send({type:'hand',raised:true})
   if(isHost()){
@@ -156,19 +155,24 @@ function attach(conn,initiator){
    const ids=[...peers.keys()].filter(other=>other!==id&&peers.get(other).conn.open)
    conn.send({type:'peers',ids})
   }
- })
+ }
+ if(conn.open)welcome();else conn.on('open',welcome)
  conn.on('data',data=>{
   if(!data||peers.get(id)!==p)return
+  if(id===host&&data.type==='wait'){p.waiting=true;waitingMode(true);return}
+  if(id===host&&data.type==='denied'){leave('The host declined your request.');return}
+  if(id===host&&data.type==='state'){p.waiting=false;waitingMode(false)}
   receive(id,p,data)
   if(data.type==='peers'&&id===host&&Array.isArray(data.ids)){
    for(const other of data.ids)if(/^pxg-[a-f0-9-]{36}$/.test(other))link(other)
   }
-  if(data.type==='chat'&&p.name&&typeof data.text==='string')message(p.name,data.text.slice(0,1000))
+  if(data.type==='chat'&&p.name&&typeof data.text==='string'){message(p.name,data.text.slice(0,1000));if(rail.hidden||$('#conversation').hidden||document.hidden)toast(p.name+': '+data.text.slice(0,80))}
   if(data.type!=='state'||typeof data.name!=='string')return
   if(!p.el){
    p.name=data.name.slice(0,32)
    p.el=tile(p.name)
    feedback(p.name+' joined.')
+   if(display)sendShare(p)
    if(initiator)media(p,peer.call(id,outgoing(),{metadata:{key}}))
    if(p.stream)bind(p.el,p.stream)
   }
@@ -204,13 +208,16 @@ function connect(first){
  client.on('open',()=>{
   if(finished||client!==peer)return
   if(!first&&!peers.has(host))link(host)
+  else if(first)waitingMode(false)
   $('#record').hidden=!first
   feedback(first?'You’re the host. Invite others to join. Keep this tab open.':'Connecting to host…')
  })
  client.on('connection',conn=>attach(conn,false))
  client.on('call',call=>{
   const p=peers.get(call.peer)
-  if(!p?.conn.open||p.call||call.metadata?.key!==key)return call.close()
+  if(!p?.conn.open||call.metadata?.key!==key||p.waiting)return call.close()
+  if(call.metadata?.presentation)return receiveShare(p,call)
+  if(p.call)return call.close()
   media(p,call)
   call.answer(outgoing())
  })
