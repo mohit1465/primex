@@ -13,3 +13,14 @@ meet.html, meet.css and meet.js implement the lobby, call grid, screen sharing, 
 PeerJS 1.5.5 is bundled locally. Its public cloud service exchanges connection setup information including room metadata. Google and Cloudflare STUN servers assist connectivity. These third parties see connection information. Direct WebRTC connections can expose network addresses to other participants. There is no TURN relay, so some networks cannot connect. Each browser sends media to every other participant, which suits small groups. Screen sharing replaces the camera stream on supported browsers. Chat is in memory and has no history for late joiners.
 
 Dashboard preferences, favorites, recent activity, legacy notes and shortcuts use the primex local storage key. The display name uses session storage. Inter, Lucide and PeerJS licenses are included.
+## Meeting controls
+
+The preview requests microphone and camera access before joining. Pick another input under Settings during the meeting. On narrow screens open More options and choose Devices & backgrounds. Effects use the bundled MediaPipe Selfie Segmentation 0.1.1675465747 assets (Apache 2.0, see vision/LICENSE.txt). The model loads on demand. Uploads stay in memory and only the composited video is shared. Effects can miss details and are not a privacy guarantee.
+
+- The participant count opens the roster. Hosts can lock new joins, mute, remove or end the meeting. Controls rely on participants using the standard client. A removed participant can return with the same link unless the host locks the room.
+- The host can record the grid and mixed audio locally. Get consent first. Stop and save before closing the tab. The file accumulates in memory. Long recordings, background tabs and device sleep may affect results. Whiteboards are separate PNG exports.
+- To share sound, select a browser tab with audio enabled in the browser picker. The shared audio is independent of microphone mute. Screen capture, full screen and picture in picture depend on browser support.
+- Live captions are opt-in per speaker. Browser speech recognition may use the device's default microphone and an external transcription service. Participants receive the resulting text. Choose a language tag such as en-US or hi-IN.
+- Pin a tile to focus or choose a layout and scaling under Adjust view. Picture in picture offers the grid, self, another participant or a live presentation. Keep the original tab open for audio.
+
+studio.js manages devices, effects, audio mixing and layout. features.js handles host actions, whiteboard, captions, reactions, recording and picture in picture. See AGENTS.md for new tool conventions.

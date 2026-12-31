@@ -1,25 +1,11 @@
-@font-face{font-family:Inter;src:url(inter.woff2)}
-*{box-sizing:border-box}
-body{--bg:#0d1020;--surface:#181c30;--line:#ffffff1c;--text:#fafaff;--muted:#adb2cb;--accent:#b9a6ff;margin:0;background:var(--bg);color:var(--text);font:14px Inter,sans-serif}
-.light{--bg:#f6f6fc;--surface:white;--line:#15163421;--text:#191932;--muted:#545771;--accent:#633dd4}
-a,button,input{font:inherit;color:inherit;text-decoration:none}
-a,button,b,label,.bar,nav,header,article,.shortcut,.camera{display:flex;align-items:center;gap:9px}
-a,button,b,.shortcut,.camera{justify-content:center;font-weight:550}
-svg{width:18px;height:18px;flex:none}
-button,input,.bar label,article a{border:1px solid var(--line);border-radius:11px;padding:0 15px;height:44px;background:var(--surface)}
-button,a{cursor:pointer;transition:.2s}
-button:hover,article a:hover{color:var(--accent);border-color:var(--accent)}
-button:active,.primary:active{transform:scale(.97)}
-input{min-width:0;width:100%}
+@import url("primex.css");
 .sky{position:relative;height:clamp(320px,43vh,540px);color:white;isolation:isolate}
-canvas,.sky:after{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+.sky canvas,.sky:after{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
 .sky:after{content:"";background:linear-gradient(transparent 84%,var(--bg))}
 .sky:before{content:"";position:absolute;top:11%;right:18%;width:145px;height:2px;background:linear-gradient(90deg,#fff,transparent);transform:rotate(-22deg);animation:meteor 9s infinite;z-index:-1}
 @keyframes meteor{0%,20%,100%{opacity:0}5%{opacity:1}20%,100%{translate:-30vw 12vw}}
 header,main,.intro{width:min(1120px,88%);margin:auto}
 header{height:86px;gap:18px}
-.brand{margin-right:auto;font-size:24px;letter-spacing:-1px;font-weight:730}
-.brand svg{width:36px;height:36px;padding:6px;background:linear-gradient(145deg,#bca6ff,#5736d9);border-radius:11px}
 header button,b{background:#ffffff12;border:1px solid #ffffff40;width:39px;height:39px;border-radius:50%}
 b{background:#e6defe;color:#482991}
 .intro{position:absolute;inset:48% 0 auto;transform:translateY(-30%);text-shadow:0 2px 14px #150b37}
@@ -38,7 +24,7 @@ nav button,article button,.close{border:none;background:none;border-radius:0;col
 nav button{height:50px;border-bottom:2px solid transparent;font-size:13px}
 .active{border-color:var(--accent);color:var(--accent)}
 #cards{display:grid;gap:14px;color:var(--muted)}
-article,dialog,.meet main{background:var(--surface);border:1px solid var(--line);border-radius:20px;color:var(--text)}
+article,dialog{background:var(--surface);border:1px solid var(--line);border-radius:20px;color:var(--text)}
 article{padding:26px 30px;gap:20px;transition:.25s}
 article:has(.camera){background:linear-gradient(110deg,#9264ff21,transparent 60%),var(--surface)}
 article:hover{border-color:#9375f68c;transform:translateY(-2px)}
@@ -50,20 +36,11 @@ article button{width:34px}
 .camera,.shortcut{width:72px;height:72px;border-radius:21px;flex:none;background:linear-gradient(150deg,#c0aaff,#835afe 50%,#5431ca);box-shadow:inset 0 2px 3px #ffffff70,0 8px 25px #7443ff42;gap:3px}
 .camera:before,.camera:after{content:'';background:linear-gradient(140deg,white,#e6deff);height:26px;width:29px;border-radius:7px}
 .camera:after{width:12px;height:24px;clip-path:polygon(0 32%,100% 0,100% 100%,0 68%);border-radius:3px}
-.primary,article:has(.camera) a{background:#7045e4;color:white;border:1px solid #ffffff35;border-radius:11px;height:46px;padding:0 19px}
-.primary:hover,article:has(.camera) a:hover{background:#5c34cc}
-dialog,.meet main{width:min(92%,456px);padding:32px}
-dialog::backdrop{background:#070614aa;backdrop-filter:blur(6px)}
-.close{float:right}
+dialog{width:min(92%,456px);padding:32px}
 form label,#room label{display:block;text-align:left;margin:20px 0 8px}
 label input{margin-top:7px}
 .bar label input{margin:0}
-.meet .sky{position:fixed;inset:0;height:100%;z-index:-1}
-.meet main{margin:clamp(94px,16vh,210px) auto 42px;text-align:center;box-shadow:0 20px 90px #0b042755}
-.meet h1{font-size:34px;margin:18px 0 5px}
-.meet .camera{margin:auto}
-.meet button,.meet .primary,form .primary{width:100%;margin:17px 0}
-.meet .bar button{width:auto;margin:0}
+form .primary{width:100%;margin:17px 0}
 footer{border-top:1px solid var(--line);padding-top:16px;margin-top:24px;font-size:13px}
 output{display:block;margin-top:14px;color:var(--accent)}
 strong{display:block;color:var(--text)}
@@ -84,8 +61,7 @@ article a{width:100%}
 .camera:after{width:9px;height:18px}
 h3{font-size:17px}
 p{font-size:13px}
-.meet main{padding:22px}
-.meet .bar{flex-wrap:nowrap}
-.meet header{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.sky:before{display:none}}
+
+

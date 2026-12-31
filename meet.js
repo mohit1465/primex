@@ -2,8 +2,7 @@ const lobby=$('#lobby'), room=$('#room'), stage=$('#call')
 const tiles=$('#tiles'), peers=new Map()
 const feedback=text=>$(stage.hidden?'output':'#notice').textContent=text
 let key, host, peer, local, display, me, nameTag, audioContext, finished=false
-const empty=new Set()
-const on={audio:true,video:true}
+const on={audio:false,video:false}
 function enter(value){
  const id=value.toLowerCase().replaceAll('-','')
  if(!/^[a-f0-9]{16}$/.test(id))return feedback('Enter a valid PrimeX code or invite link.')
@@ -14,6 +13,7 @@ function enter(value){
  $('#invite').value=location.href
  $('#name').value=sessionStorage.getItem('px-name')||''
  feedback('')
+ previewDevices()
 }
 $('#new').onclick=()=>enter(Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''))
 $('#find').onsubmit=e=>{
@@ -21,7 +21,7 @@ $('#find').onsubmit=e=>{
  const value=$('#code').value.trim()
  enter(value.startsWith(location.href.split('#')[0]+'#')?value.split('#')[1]:value)
 }
-if(location.hash)enter(location.hash.slice(1))
+
 $('#share').onclick=$('#copy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('#invite').value);feedback('Invite link copied.')}
  catch{window.prompt('Copy meeting link', $('#invite').value)}
@@ -30,24 +30,22 @@ function control(kind){
  const audio=kind==='audio', label=audio?'Microphone':'Camera'
  const svg=icon((audio?'mic':'video')+(on[kind]?'':'-off'))
  const button=$(audio?'#mic':'#cam')
- $('#'+kind).innerHTML=svg+label+' '+(on[kind]?'on':'off')
+ const pre=$('#'+kind)
+ pre.innerHTML=svg
+ pre.title=(on[kind]?'Turn off ':'Turn on ')+label.toLowerCase()
+ pre.setAttribute('aria-label',pre.title)
+ pre.classList.toggle('off',!on[kind])
  button.innerHTML=svg
  button.title=(on[kind]?'Turn off ':'Turn on ')+label.toLowerCase()
  button.setAttribute('aria-label',button.title)
  button.classList.toggle('off',!on[kind])
-}
-for(const kind of ['audio','video']){
- control(kind)
- $('#'+kind).onclick=()=>{
-  on[kind]=!on[kind]
-  control(kind)
- }
 }
 function tile(label){
  const el=document.createElement('div')
  el.className='tile'
  el.innerHTML='<span></span><video autoplay playsinline></video><em></em>'
  el.querySelector('span').textContent=Array.from(label)[0]?.toUpperCase()||'?'
+ installPin(el,label)
  tiles.append(el)
  layout()
  return el
@@ -55,23 +53,27 @@ function tile(label){
 function layout(){
  const n=tiles.children.length
  tiles.style.setProperty('--cols',innerWidth<720&&n<=3?1:Math.ceil(Math.sqrt(n)))
- $('#count').textContent=n+(n===1?' person':' people')
+ $('#count').innerHTML=icon('users')+n
+ focusLayout()
 }
 window.addEventListener('resize',layout)
 function show(el,info){
  el.querySelector('video').hidden=!info.video
+ el.classList.toggle('presenting',!!info.screen)
+ if($('#layout').value==='Focus')focusLayout()
  const caption=el.querySelector('em')
  caption.innerHTML=info.audio?'':icon('mic-off')
  caption.append(info.name+(info.screen?' · Presenting':''))
 }
 function bind(el,stream,mute=false){
  const video=el.querySelector('video')
+ if(video.srcObject===stream)return
  video.muted=mute
  video.srcObject=stream
- video.play().catch(()=>{
-  if(video.srcObject!==stream)return
+ video.play().catch(error=>{
+  if(video.srcObject!==stream||error.name!=='NotAllowedError')return
   feedback('Tap the video to resume playback.')
-  el.onclick=()=>video.play().then(()=>feedback(''))
+  el.onclick=()=>video.play().then(()=>{feedback('');el.onclick=null})
  })
 }
 const info=()=>({name:nameTag,audio:on.audio,video:on.video||!!display,screen:!!display})
@@ -83,7 +85,7 @@ function refresh(){
  broadcast({type:'state',...info()})
 }
 function outgoing(){
- return new MediaStream([...local.getAudioTracks(),...(display||local).getVideoTracks()])
+ return new MediaStream([mix.stream.getAudioTracks()[0],videoTrack()])
 }
 async function updateTracks(){
  for(const p of peers.values()){
@@ -93,58 +95,9 @@ async function updateTracks(){
    if(sender&&sender.track!==track)await sender.replaceTrack(track)
   }
  }
- bind(me,display||local,true)
+ bind(me,outgoing(),true)
  refresh()
 }
-// Reserve both sender slots without activating a device that was switched off.
-function placeholder(kind){
- if(kind==='audio'){
-  audioContext=new AudioContext()
-  return audioContext.createMediaStreamDestination().stream.getAudioTracks()[0]
- }
- const canvas=document.createElement('canvas')
- canvas.width=canvas.height=16
- canvas.getContext('2d').fillRect(0,0,16,16)
- return canvas.captureStream(1).getVideoTracks()[0]
-}
-async function toggle(kind){
- const track=local.getTracks().find(t=>t.kind===kind)
- if(empty.has(kind)||track.readyState==='ended'){
-  try{
-   const stream=await navigator.mediaDevices.getUserMedia({[kind]:true})
-   const fresh=stream.getTracks()[0]
-   if(finished){fresh.stop();return}
-   local.removeTrack(track)
-   track.stop()
-   local.addTrack(fresh)
-   empty.delete(kind)
-   on[kind]=true
-   await updateTracks()
-  }catch{return feedback('Device unavailable. Check your browser permissions.')}
- }else track.enabled=on[kind]=!on[kind]
- control(kind)
- refresh()
-}
-$('#mic').onclick=()=>toggle('audio')
-$('#cam').onclick=()=>toggle('video')
-$('#screen').onclick=async()=>{
- try{
-  if(display){
-   display.getTracks().forEach(t=>t.stop())
-   display=null
-  }else{
-   if(!local.getVideoTracks().length)return feedback('Screen sharing requires a video track. Join with camera access.')
-   display=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false})
-   display.getVideoTracks()[0].onended=()=>{if(display)$('#screen').click()}
-  }
-  $('#screen').classList.toggle('active',!!display)
-  $('#screen').title=display?'Stop sharing':'Share screen'
-  $('#screen').setAttribute('aria-label',$('#screen').title)
-  await updateTracks()
- }catch{feedback('Screen sharing was cancelled or unavailable.')}
-}
-if(!navigator.mediaDevices?.getDisplayMedia)$('#screen').hidden=true
-
 function message(author,text){
  const line=document.createElement('p'), title=document.createElement('strong')
  title.textContent=author
@@ -179,11 +132,17 @@ function attach(conn,initiator){
   conn.close()
   return
  }
+ if(isHost()&&locked){
+  conn.on('open',()=>{conn.send({type:'locked'});setTimeout(()=>conn.close(),500)})
+  return
+ }
  const p={conn}
  peers.set(id,p)
  const drop=()=>{
   if(peers.get(id)!==p)return
   peers.delete(id)
+  disconnectAudio(p)
+  if(pinned===p.el)pinned=null
   p.el?.remove()
   p.call?.close()
   conn.close()
@@ -197,6 +156,10 @@ function attach(conn,initiator){
  setTimeout(()=>{if(!p.el)drop()},20000)
  conn.on('open',()=>{
   conn.send({type:'state',...info()})
+  if(isHost()){
+   conn.send({type:'recording',active:!!recorder})
+   for(let i=0;i<lines.length;i+=120)conn.send({type:'ink',lines:lines.slice(i,i+120)})
+  }
   if(peer.id===host){
    const ids=[...peers.keys()].filter(other=>other!==id&&peers.get(other).conn.open)
    conn.send({type:'peers',ids})
@@ -204,6 +167,7 @@ function attach(conn,initiator){
  })
  conn.on('data',data=>{
   if(!data||peers.get(id)!==p)return
+  receive(id,p,data)
   if(data.type==='peers'&&id===host&&Array.isArray(data.ids)){
    for(const other of data.ids)if(/^pxg-[a-f0-9-]{36}$/.test(other))link(other)
   }
@@ -223,6 +187,7 @@ function media(p,call){
  p.call=call
  call.on('stream',stream=>{
   p.stream=stream
+  registerAudio(p)
   if(p.el)bind(p.el,stream)
  })
  call.on('error',()=>feedback('Media connection failed. Try rejoining.'))
@@ -244,7 +209,8 @@ function connect(first){
  })
  client.on('open',()=>{
   if(finished||client!==peer)return
-  if(!first)link(host)
+  if(!first&&!peers.has(host))link(host)
+  $('#record').hidden=!first
   feedback(first?'You’re the host. Invite others to join. Keep this tab open.':'Connecting to host…')
  })
  client.on('connection',conn=>attach(conn,false))
@@ -262,9 +228,8 @@ function connect(first){
 }
 function leave(text){
  finished=true
- empty.clear()
- if(audioContext?.state!=='closed')audioContext?.close()
- $('#screen').classList.remove('active')
+ teardown()
+ $('#screen').classList.remove('selected')
  $('#screen').title='Share screen'
  $('#screen').setAttribute('aria-label','Share screen')
  $('aside').hidden=true
@@ -280,7 +245,7 @@ function leave(text){
  $('#start').disabled=false
  feedback(text)
 }
-$('#leave').onclick=()=>{leave('Meeting ended.');location.replace('meet.html')}
+$('#leave').onclick=()=>{if(recorder){stopRecording();feedback('Recording stopped. Leave again after saving.');return}leave('Meeting ended.');location.replace('meet.html')}
 window.addEventListener('pagehide',()=>leave('Meeting ended.'))
 $('#join').onsubmit=async e=>{
  e.preventDefault()
@@ -291,27 +256,15 @@ $('#join').onsubmit=async e=>{
  feedback('Checking devices…')
  finished=false
  try{
-  const unavailable=[]
+  await prepareAudio()
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('primex-'+key))
   host='px-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
-  local=new MediaStream()
-  for(const kind of ['audio','video']){
-   if(!on[kind])continue
-   try{
-    const stream=await navigator.mediaDevices.getUserMedia({[kind]:kind==='video'?{width:{ideal:960},height:{ideal:540}}:true})
-    local.addTrack(stream.getTracks()[0])
-   }catch{on[kind]=false;control(kind);unavailable.push(kind)}
-  }
-  if(unavailable.length)return leave('Could not access '+unavailable.join(' and ')+'. Check permissions or join with those devices off.')
-  for(const kind of ['audio','video']){
-   if(on[kind])continue
-   local.addTrack(placeholder(kind))
-   empty.add(kind)
-  }
   $('main').hidden=true
   stage.hidden=false
   me=tile(nameTag)
-  bind(me,local,true)
+  bind(me,outgoing(),true)
+  started=Date.now()
+  $('#record').hidden=true
   refresh()
   feedback('Connecting…')
   connect(true)
