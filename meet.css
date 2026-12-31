@@ -185,3 +185,7 @@ main{padding:16px 0 40px;min-height:auto}
 @media(max-width:370px){#call .brand .mark{display:none}.sky .brand{font-size:18px}}
 @media(max-height:540px) and (orientation:landscape){#call #controls{margin:3px auto;padding:3px}#call #controls button{height:40px;width:42px}#call header{height:50px}}
 
+#call header{margin-inline:auto}
+#call #controls button{transition:transform .18s var(--ease)}
+#call #controls .off:hover{background:#e6e8df}
+@media(max-width:380px){#call header{width:94%}#call #count,#call #share{padding-inline:8px}}
