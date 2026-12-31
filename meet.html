@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="primex.css?v=10"><link rel="stylesheet" href="meet.css?v=10"><link rel="stylesheet" href="room.css?v=10"><link rel="stylesheet" href="present.css?v=10">
+<link rel="stylesheet" href="primex.css?v=11"><link rel="stylesheet" href="meet.css?v=11"><link rel="stylesheet" href="room.css?v=11"><link rel="stylesheet" href="present.css?v=11"><link rel="stylesheet" href="session.css?v=11">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2321251b%27/%3E%3Cpath fill=%27white%27 d=%27M5 10h14v12H5zM21 14l6-4v12l-6-4z%27/%3E%3C/svg%3E"><title>PrimeX Meet</title><body class="studio">
 <section class="sky"><header><a href="./" class="brand"><span class="mark"></span>PrimeX Meet</a><a href="./">Dashboard <i data-icon="arrow-up-right"></i></a></header></section>
 <main>
@@ -17,7 +17,7 @@
 <div id="devices"><label>Microphone<select id="microphone"></select></label><label>Camera<select id="camera"></select></label></div></div>
 <form id="join"><h2>Ready to join?</h2><p>Check your camera and microphone.</p>
 <label for="name">Display name</label><input id="name" autocomplete="nickname" placeholder="Your name" maxlength="32" required>
-<button class="primary" id="start">Join meeting <i data-icon="arrow-right"></i></button>
+<label id="newPass" hidden>Meeting password (optional)<input id="hostPassword" type="password" autocomplete="new-password" maxlength="128" placeholder="Use a meeting-only password"></label><button class="primary" id="start">Join meeting <i data-icon="arrow-right"></i></button>
 <input id="invite" hidden><button type="button" id="copy"><i data-icon="link-2"></i>Copy invitation</button>
 <footer>Anyone with the link can join until the host locks the room. The first person in is the host.</footer>
 <a href="meet.html">Choose another room</a></form></div>
@@ -25,6 +25,7 @@
 <section id="call" hidden>
 <header><div class="brand"><span class="mark"></span>PrimeX Meet</div><div id="sessionMeta"><time></time><span id="rec" hidden>● REC</span></div>
 <button id="count" aria-label="Participants"></button><button id="share" aria-label="Copy invitation"><i data-icon="link-2"></i><span>Invite</span></button><button type="button" id="more" title="Meeting tools" aria-label="Meeting tools"><i data-icon="settings"></i></button></header>
+<div id="gate" hidden><form id="verifyPass"><i data-icon="lock"></i><h2>Password required</h2><p>Enter the meeting password from your host.</p><input aria-label="Meeting password" required type="password" maxlength="128" autocomplete="off"><output></output><button class="primary">Continue</button><button type="button" id="backGate">Cancel</button></form></div>
 <div id="waiting" hidden><i data-icon="lock"></i><h2>Meeting in progress</h2><p>The room is locked. Please wait for the host to let you in.</p><p>Your audio and video are private while you wait.</p><button id="cancelRequest">Cancel request</button></div>
 <div id="space"><div id="center"><div id="stageGrid"><section id="presentation" hidden>
 <div id="slide"><video playsinline autoplay></video><canvas width="1600" height="900"></canvas></div>
@@ -48,19 +49,20 @@
 <section id="transcript" hidden><p>Start captions to transcribe everyone on this device. Your microphone can stay muted.</p>
 <div id="entries" role="log"></div><div class="bar"><button id="transcribe">My captions</button><button type="button" id="export" title="Download transcript" aria-label="Download transcript"><i data-icon="download"></i></button></div></section>
 </aside></div>
-<div id="notice" hidden><span role="status"></span><button type="button" id="cancelToast" title="Dismiss notification" aria-label="Dismiss notification"><i data-icon="x"></i></button></div>
+<dialog id="exit" aria-labelledby="exitTitle"><h2 id="exitTitle">Leave this meeting?</h2><p></p><button id="justLeave">Leave meeting</button><button id="endAll">End for everyone</button><button id="stay">Stay in meeting</button></dialog><div id="notice" hidden><span role="status"></span><button type="button" id="cancelToast" title="Dismiss notification" aria-label="Dismiss notification"><i data-icon="x"></i></button></div>
 </section>
 <dialog id="panel" aria-labelledby="panelTitle"><div class="bar"><h2 id="panelTitle"></h2><button id="dismiss" type="button" title="Close" aria-label="Close"><i data-icon="x"></i></button></div>
-<section id="tools">
+<section id="tools"><button id="access" hidden><i data-icon="lock"></i>Meeting password</button>
 <button id="sources"><i data-icon="sparkles"></i>Camera effects</button><button id="people"><i data-icon="users"></i>Participants</button><button id="view"><i data-icon="layout-grid"></i>Adjust view</button><button id="pip"><i data-icon="picture-in-picture-2"></i>Picture in picture</button><button id="full"><i data-icon="maximize"></i>Full screen</button><button id="draw"><i data-icon="pencil-line"></i>Whiteboard</button><button id="cc"><i data-icon="captions"></i>Live captions</button><button id="record"><i data-icon="circle-dot"></i>Record meeting</button>
 </section>
+<section id="passForm"><p>Applies to new arrivals. Share this separately from the link.</p><label>Meeting password<input type="password" maxlength="128" autocomplete="new-password" placeholder="Use a meeting-only password"></label><button class="primary" id="setPass">Set password</button><button id="clearPass">Remove password</button></section>
 <section id="inputs"><video id="devicePreview" autoplay muted playsinline hidden></video><div id="slot"></div><label id="noiseLabel" class="switch">Noise suppression<input type="checkbox" id="noise" checked></label><button id="cameraEffects">Camera effects</button></section>
 <section id="prefs"><video id="mirror" autoplay muted playsinline></video><label>Background<select id="effect"><option value="none">Original</option><option value="blur">Blur</option><option value="sky">PrimeX loop</option><option value="image">Custom image</option></select></label>
 <label id="drop"><i data-icon="upload"></i>Drop an image or choose a file<input aria-label="Upload background" type="file" accept="image/*" id="upload"></label><p id="fxstatus"></p></section>
 <section id="emojis"></section>
 <section id="views">
 <p>Saved on this device for future meetings.</p>
-<select hidden id="layout"><option>Auto</option><option>Grid</option><option>Focus</option><option>Speaker</option><option>Spotlight</option><option>Sidebar</option></select>
+<select hidden id="layout"><option>Auto</option><option>Grid</option><option>Focus</option><option>Speaker</option><option>Spotlight</option><option>Sidebar</option><option>Floating</option></select>
 <div id="layouts"></div>
 <label>Maximum tiles <output id="tileNumber"></output><input id="tileLimit" type="range" min="1" max="16" value="9"></label>
 <label>Participant strip size<input id="strip" type="range" min="15" max="40" value="23"></label>
@@ -74,8 +76,8 @@
 <label>Meeting language<select id="lang"></select></label><label>Translate for me<select id="target"></select></label><p id="speechStatus"></p><button class="primary" id="listen">Start captions</button></section>
 <section id="capture"><p>Ask everyone for consent first. The meeting grid and audio will be saved on this device when you stop. Everyone sees a recording indicator.</p><button id="savecall">Start recording</button></section>
 <output id="problem" role="status"></output></dialog>
-<script src="icons.js?v=10"></script><script src="scene.js?v=10"></script><script src="app.js?v=10"></script>
-<script src="peerjs.min.js"></script><script src="meet.js?v=10"></script><script src="studio.js?v=10"></script><script src="room.js?v=10"></script><script src="present.js?v=10"></script><script src="captions.js?v=10"></script><script src="features.js?v=10"></script><script src="pill.js"></script></body></html>
+<script src="icons.js?v=11"></script><script src="scene.js?v=11"></script><script src="app.js?v=11"></script>
+<script src="peerjs.min.js"></script><script src="meet.js?v=11"></script><script src="studio.js?v=11"></script><script src="room.js?v=11"></script><script src="present.js?v=11"></script><script src="captions.js?v=11"></script><script src="session.js?v=11"></script><script src="features.js?v=11"></script><script src="pill.js"></script></body></html>
 
 
 

@@ -15,7 +15,7 @@ function enter(value){
  feedback('')
  previewDevices()
 }
-$('#new').onclick=()=>enter(Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''))
+$('#new').onclick=()=>{$('#newPass').hidden=false;enter(Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''))}
 $('#find').onsubmit=e=>{
  e.preventDefault()
  const value=$('#code').value.trim()
@@ -114,12 +114,13 @@ function link(id){
  if(finished||id===peer.id||peers.has(id))return
  attach(peer.connect(id,{reliable:true,metadata:{key,name:nameTag},serialization:'json'}),true)
 }
-function attach(conn,initiator,admit=false){
+function attach(conn,initiator,admit=false,verified=false){
  const id=conn.peer
  if(finished||peers.has(id)||(!initiator&&conn.metadata?.key!==key)){
   conn.close()
   return
  }
+ if(isHost()&&passHash&&!admit&&!verified)return challenge(conn)
  if(isHost()&&locked&&!admit)return queueGuest(conn)
  const p={conn}
  peers.set(id,p)
@@ -159,6 +160,7 @@ function attach(conn,initiator,admit=false){
  if(conn.open)welcome();else conn.on('open',welcome)
  conn.on('data',data=>{
   if(!data||peers.get(id)!==p)return
+  if(id===host&&sessionEvent(p,data))return
   if(id===host&&data.type==='wait'){p.waiting=true;waitingMode(true);return}
   if(id===host&&data.type==='denied'){leave('The host declined your request.');return}
   if(id===host&&data.type==='state'){p.waiting=false;waitingMode(false)}
@@ -207,6 +209,8 @@ function connect(first){
  })
  client.on('open',()=>{
   if(finished||client!==peer)return
+  if(first)roomAddress=host
+  $('#access').hidden=!first
   if(!first&&!peers.has(host))link(host)
   else if(first)waitingMode(false)
   $('#record').hidden=!first
@@ -229,6 +233,7 @@ function connect(first){
 }
 function leave(text){
  finished=true
+ endSession()
  teardown()
  $('#screen').classList.remove('selected')
  $('#screen').title='Share screen'
@@ -248,7 +253,7 @@ function leave(text){
  $('#start').disabled=false
  feedback(text)
 }
-$('#leave').onclick=()=>{if(recorder){stopRecording();feedback('Recording stopped. Leave again after saving.');return}leave('Meeting ended.');location.replace('meet.html')}
+$('#leave').onclick=()=>askLeave()
 window.addEventListener('pagehide',()=>leave('Meeting ended.'))
 $('#join').onsubmit=async e=>{
  e.preventDefault()
@@ -260,8 +265,10 @@ $('#join').onsubmit=async e=>{
  finished=false
  try{
   await prepareAudio()
+  passHash=$('#hostPassword').value?await derivePass($('#hostPassword').value):''
+  $('#hostPassword').value=''
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('primex-'+key))
-  host='px-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
+  roomAddress=host='px-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
   $('main').hidden=true
   document.querySelector('.sky').hidden=true
   stage.hidden=false

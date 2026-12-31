@@ -29,6 +29,7 @@ function menu(id,title,trigger=$('#more')){
  if(panel.open&&anchor===trigger&&panel.dataset.page===id){panel.close();return}
  anchor=trigger
  if(id!=='prefs')$('#mirror').srcObject=null
+ panel.scrollTop=0
  panel.dataset.page=id
  panel.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id)
  $('#panelTitle').textContent=title
@@ -65,7 +66,7 @@ panel.onclose=()=>{
  $('#setup').append($('#devices'))
  anchor=null
 }
-$('#more').onclick=()=>menu('tools','Meeting tools')
+$('#more').onclick=()=>menu('tools',innerWidth<=820?'Settings':'Meeting tools')
 function inputMenu(kind,trigger){
  $('#slot').append($('#devices'))
  for(const label of $('#devices').children)label.hidden=!label.contains(selects[kind])
@@ -111,7 +112,7 @@ dropZone.ondrop=e=>{
 }
 let speaker, lastSpeakerChange=0
 setInterval(()=>{
- if(stage.hidden||$('#layout').value!=='Speaker'||pinned||performance.now()-lastSpeakerChange<1800)return
+ if(stage.hidden||!['Speaker','Floating'].includes($('#layout').value)||pinned||performance.now()-lastSpeakerChange<1800)return
  const candidate=Array.from(tiles.children).find(el=>el!==me&&el.classList.contains('speaking'))
  if(!candidate||candidate===speaker)return
  speaker=candidate
@@ -131,7 +132,7 @@ function entry(parent,name,text){
 }
 function message(author,text){
  entry($('#messages'),author,text)
- if(rail.hidden||$('#conversation').hidden)$('#toggle').classList.add('unread')
+ if(author!=='You'&&(rail.hidden||$('#conversation').hidden||document.hidden))setUnread(unread+1)
 }
 function sidebar(id,toggle=false){
  panel.close()
@@ -143,7 +144,7 @@ function sidebar(id,toggle=false){
   $('#'+tab.dataset.tab).hidden=!active
  }
  if(id==='conversation'){
-  $('#toggle').classList.remove('unread')
+  setUnread(0)
   $('#messages').scrollTop=$('#messages').scrollHeight
   if(innerWidth>820)$('#chat input').focus()
  }
@@ -203,10 +204,11 @@ function raise(value){
  $('#hand').classList.toggle('selected',raised)
  $('#hand').title=raised?'Lower hand':'Raise hand'
  $('#hand').setAttribute('aria-label',$('#hand').title)
+ $('#hand span').textContent=$('#hand').title
  me?.classList.toggle('raised',raised)
  roomUpdate()
 }
-$('#hand').onclick=()=>{raise(!raised);broadcast({type:'hand',raised})}
+$('#hand').onclick=()=>{panel.close();raise(!raised);broadcast({type:'hand',raised})}
 $('#showCC').onchange=()=>$('#caption').textContent=''
 
 

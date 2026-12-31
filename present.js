@@ -76,31 +76,39 @@ for(const opt of $('#layout').options){
 }
 function arrangeViews(mode,active){
  const sharing=!presentation.hidden
+ const floating=!sharing&&mode==='Floating'
+ const narrow=tiles.clientWidth<620||tiles.clientHeight>tiles.clientWidth
  const all=[...tiles.children]
- const count=Number($('#tileLimit').value)
+ const limit=$('#tileLimit')
+ const max=innerWidth<600?6:innerWidth<1000?12:16
+ if(+limit.max!==max){limit.max=max;limit.value=Math.min(max,saved.tileLimit||9)}
+ const count=Number(limit.value)
  const allowed=all.filter(el=>el===pinned||!(($('#hideSelf').checked&&el===me)||($('#hideOff').checked&&el.querySelector('video').hidden)))
- const priority=pinned||(mode==='Speaker'&&active?.isConnected&&allowed.includes(active)?active:null)
+ const priority=pinned||((mode==='Speaker'||floating)&&active?.isConnected&&allowed.includes(active)&&active!==me?active:null)
  if(priority)allowed.sort((a,b)=>Number(b===priority)-Number(a===priority))
  if(!allowed.length&&!sharing&&all.length)allowed.push(all[0])
  const shown=allowed.slice(0,count)
- const target=priority||shown.find(el=>el!==me)||shown[0]
+ const target=priority||(floating&&allowed.find(el=>el!==me))||shown.find(el=>el!==me)||shown[0]
  const solo=!sharing&&mode==='Spotlight'
- const side=!sharing&&mode==='Sidebar'
- const focus=!sharing&&!solo&&!!(priority||['Speaker','Sidebar','Focus'].includes(mode))&&shown.length>1
+ const side=!sharing&&mode==='Sidebar'&&!narrow
+ const focus=!floating&&!sharing&&!solo&&!!(priority||['Speaker','Sidebar','Focus'].includes(mode))&&shown.length>1
  const n=shown.length
  for(const el of all){
-  el.hidden=!shown.includes(el)||(solo&&el!==target)
+  el.hidden=floating?el!==target&&(el!==me||!allowed.includes(el)):!shown.includes(el)||(solo&&el!==target)
+  el.classList.toggle('selfFloat',floating&&el===me&&el!==target)
   el.classList.toggle('focus',focus&&el===target)
   const pin=el.querySelector('button')
   pin.classList.toggle('selected',pinned===el)
   pin.setAttribute('aria-pressed',String(pinned===el))
  }
+ tiles.classList.toggle('floating',floating)
+ tiles.classList.toggle('portrait',narrow)
  tiles.classList.toggle('focused',focus)
  tiles.classList.toggle('sideFocus',side&&focus)
  tiles.classList.toggle('trio',!sharing&&!focus&&!solo&&mode==='Auto'&&n===3)
  tiles.classList.toggle('single',solo||n===1)
  tiles.style.setProperty('--others',Math.max(1,n-1))
- tiles.style.setProperty('--cols',innerWidth<720&&n<=3?1:Math.max(1,Math.ceil(Math.sqrt(n))))
+ tiles.style.setProperty('--cols',narrow&&n<=2?1:Math.max(1,Math.ceil(Math.sqrt(n))))
  tiles.style.setProperty('--fit',$('#fit').value)
  $('#stageGrid').style.setProperty('--strip',$('#strip').value+'%')
  $('#stageGrid').dataset.share=sharing?(n?$('#placement').value:'solo'):''

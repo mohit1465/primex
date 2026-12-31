@@ -55,3 +55,7 @@ article:not(.featured) a{width:100%;padding:8px}
 }
 
 
+.codeCard{background:radial-gradient(ellipse at 88% 120%,#3c5045,transparent 66%),#191e1b}
+.codeCard .camera svg{fill:none;stroke-width:2.2}
+.codeArt{position:absolute;right:8%;transform:rotate(-14deg);font:800 clamp(86px,15vw,205px)/1 Inter,sans-serif;letter-spacing:-.13em;color:var(--lime);text-shadow:0 2px #8ca73a,0 5px #1a2308,0 7px #7a9222,0 10px #172008,0 12px #556d15,0 15px #151b09,0 17px #485b15,0 20px #111508;z-index:-1}
+@media(max-width:760px){.codeArt{top:13%;right:25%;font-size:124px}}

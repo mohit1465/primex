@@ -1,0 +1,167 @@
+const log=$('#log'),web=$('#web'),run=$('#run')
+let running,watchdog,startedAt,previewId
+const webTypes=['html','css','md','svg']
+const executable=['js','ts','py','sql','lua','json']
+for(const opt of $('#language').options){
+ if(!webTypes.includes(opt.value)&&!executable.includes(opt.value))opt.textContent+=' · Edit only'
+}
+function tab(preview){
+ web.hidden=!preview;log.hidden=preview
+ $('#preview').classList.toggle('active',preview)
+ $('#consoleTab').classList.toggle('active',!preview)
+}
+$('#preview').onclick=()=>tab(true)
+$('#consoleTab').onclick=()=>tab(false)
+$('#copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(log.innerText);$('#runtime').textContent='Console copied'}
+ catch{$('#runtime').textContent='Clipboard unavailable'}
+}
+$('#clear').onclick=()=>log.replaceChildren()
+function print(text,error=false){
+ if(log.childElementCount>=1000)return
+ const line=document.createElement('div')
+ line.textContent=String(text).slice(0,64000)
+ if(error)line.className='err'
+ log.append(line);log.scrollTop=log.scrollHeight
+}
+function stop(label='Stopped'){
+ clearTimeout(watchdog)
+ running?.remove();running=null
+ run.innerHTML=icon('play')+'Run';run.classList.remove('running')
+ $('#runtime').textContent=label
+ $('#timing').textContent=Math.round(performance.now()-startedAt)+' ms'
+}
+function resolvePage(f){
+ if(f.lang==='md')return '<style>body{font:16px/1.6 system-ui;padding:20px;overflow-wrap:anywhere}pre{white-space:pre-wrap}</style>'+marked.parse(f.body)
+ if(f.lang==='svg')return f.body
+ const html=f.lang==='html'?f:file('index.html')||model.files.find(x=>x.lang==='html')
+ const doc=new DOMParser().parseFromString(html?.body||'<main>CSS preview</main>','text/html')
+ let linked=false
+ for(const el of doc.querySelectorAll('link[href],script[src]')){
+  const item=file((el.getAttribute('src')||el.getAttribute('href')).replace(/^\.\//,''))
+  if(!item)continue
+  const tag=doc.createElement(el.tagName==='LINK'?'style':'script')
+  tag.textContent=item.body
+  el.replaceWith(tag)
+  if(item===f)linked=true
+ }
+ if(f.lang==='css'&&!linked){
+  const tag=doc.createElement('style');tag.textContent=f.body;doc.head.append(tag)
+ }
+ return '<!doctype html>'+doc.documentElement.outerHTML
+}
+function preview(f){
+ previewId=crypto.randomUUID()
+ const bridge=`<script>
+ const out=(text,error)=>parent.postMessage({id:"${previewId}",text,error},'*')
+ for(const k of ['log','info','error','warn','table'])console[k]=(...items)=>out(items.map(v=>typeof v==='string'?v:JSON.stringify(v)).join(' '),k==='error')
+ onerror=m=>out(m,true)
+ onunhandledrejection=e=>out(String(e.reason),true)
+ <\/script>`
+ web.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; base-uri \'none\'; form-action \'none\'">'+bridge+resolvePage(f)
+ tab(true);stop('Preview updated')
+}
+// Runs in a worker created inside an opaque, sandboxed document.
+async function program({data:{lang,body,lib,wasm,files}}){
+ const send=(text,error=false)=>postMessage({text:String(text),error})
+ const format=v=>typeof v==='string'?v:typeof v==='bigint'?String(v):JSON.stringify(v,null,2)??String(v)
+ for(const key of ['log','info','warn','error','table','debug'])console[key]=(...args)=>send(args.map(format).join(' '),key==='error')
+ try{
+  if(lib)importScripts(URL.createObjectURL(new Blob([lib],{type:'text/javascript'})))
+  if(lang==='ts'){
+   const result=ts.transpileModule(body,{compilerOptions:{target:ts.ScriptTarget.ES2022},reportDiagnostics:true})
+   if(result.diagnostics.length)throw Error(result.diagnostics[0].messageText)
+   body=result.outputText
+  }
+  if(['ts','js'].includes(lang)){
+   const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor
+   const value=await new AsyncFunction(body)()
+   if(value!==undefined)send(format(value))
+  }
+  if(lang==='py'){
+   const indexURL='https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'
+   importScripts(indexURL+'pyodide.js')
+   const py=await loadPyodide({indexURL,stdout:send,stderr:t=>send(t,true)})
+   for(const f of files)py.FS.writeFile(f.name,f.body)
+   const result=await py.runPythonAsync(body)
+   if(result!==undefined)send(result)
+  }
+  if(lang==='sql'){
+   const SQL=await initSqlJs({wasmBinary:wasm}),db=new SQL.Database()
+   for(const result of db.exec(body)){
+    send(result.columns.join('  |  '));send('─'.repeat(25))
+    for(const row of result.values)send(row.map(v=>v??'NULL').join('  |  '))
+    send('('+result.values.length+' rows)')
+   }
+   db.close()
+  }
+  if(lang==='lua'){
+   const {lua,lauxlib,lualib,to_luastring,to_jsstring}=fengari
+   const L=lauxlib.luaL_newstate()
+   lualib.luaL_openlibs(L)
+   if(lauxlib.luaL_dostring(L,to_luastring(body))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)))
+  }
+  if(lang==='json')send(format(JSON.parse(body)))
+  postMessage({done:true})
+ }catch(e){postMessage({error:true,text:String(e),done:true})}
+}
+async function execute(f){
+ tab(false)
+ const frame=document.createElement('iframe')
+ frame.hidden=true;frame.sandbox='allow-scripts'
+ running=frame
+ run.innerHTML=icon('square')+'Stop';run.classList.add('running')
+ const slow=f.lang==='py'
+ $('#runtime').textContent=slow?'Loading Python…':'Running…'
+ watchdog=setTimeout(()=>stop('Timed out'),slow?90000:15000)
+ const libraries={ts:'ts.js',sql:'sql-wasm.js',lua:'lua.js'}
+ const lib=libraries[f.lang]?await (await fetch('editor/'+libraries[f.lang])).text():''
+ const wasm=f.lang==='sql'?await (await fetch('editor/sql-wasm.wasm')).arrayBuffer():null
+ if(running!==frame)return
+ const allowed=slow?' https://cdn.jsdelivr.net/pyodide/v0.27.7/full/':''
+ frame.srcdoc=`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:${allowed}; worker-src blob:; connect-src ${allowed||"'none'"}"><script>
+ onmessage=e=>{
+  if(e.source!==parent)return
+  const worker=new Worker(URL.createObjectURL(new Blob([e.data.program],{type:'text/javascript'})))
+  worker.onmessage=m=>parent.postMessage(m.data,'*')
+  worker.onerror=err=>parent.postMessage({done:true,error:true,text:err.message},'*')
+  worker.postMessage(e.data)
+ }
+ <\/script>`
+ frame.onload=()=>frame.contentWindow.postMessage({program:'self.onmessage='+program.toString(),lang:f.lang,body:f.body,lib,wasm,files:slow?model.files:[]},'*')
+ document.body.append(frame)
+}
+window.addEventListener('message',e=>{
+ const m=e.data
+ if(!m||typeof m!=='object')return
+ if(e.source===web.contentWindow&&m.id===previewId){
+  if(typeof m.text==='string')print(m.text,m.error)
+  if(m.error)$('#runtime').textContent='Preview error · See console'
+ }else if(running&&e.source===running.contentWindow){
+  if(typeof m.text==='string')print(m.text,m.error)
+  if(m.done){
+   if(!log.childElementCount)print('Completed without printed output.')
+   stop(m.error?'Run failed':'Completed')
+  }
+ }
+})
+async function start(){
+ if(running){stop();return}
+ persist();startedAt=performance.now();log.replaceChildren();previewId=null
+ const f={...current()}
+ try{
+  const linked=f.lang==='js'&&model.files.find(x=>x.lang==='html'&&Array.from(new DOMParser().parseFromString(x.body,'text/html').querySelectorAll('script[src]')).some(t=>t.getAttribute('src').replace(/^\.\//,'')===f.name))
+  if(linked||webTypes.includes(f.lang))preview(linked||f)
+  else if(executable.includes(f.lang))await execute(f)
+  else{tab(false);print(modes[f.lang]+' has editing support only. Download this file to run it with your own toolchain.');stop('Editor only')}
+ }catch(e){tab(false);print(e.message,true);stop('Run failed')}
+}
+run.onclick=start
+document.addEventListener('keydown',e=>{
+ if(!e.ctrlKey&&!e.metaKey)return
+ if(e.key==='Enter'){e.preventDefault();start()}
+ if(e.key.toLowerCase()==='s'){e.preventDefault();persist()}
+},true)
+if(model.active==='index.html'&&model.files.every(f=>samples[f.name]===f.body))start()
+else{tab(false);print('Run the active file to see output here.')}
+
