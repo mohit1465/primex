@@ -1,10 +1,17 @@
-# PrimeX tools
+# PrimeX project defaults
 
-Keep tools deployable as static pages under the GitHub Pages /primex/ path. Use relative links. Register each new tool with a stable ID in app.js and open it in a new tab from the dashboard.
+Use this design direction for every new tool and every UI change in this repository, including in new chats. The user chose Apple-inspired controls, graphite and lime mobile interfaces, and immersive video workspaces. Use the installed apple-design and apple-design-hig skills where available. The rules below apply even without the skills.
 
-## Shared interface
-- Import primex.css for the shared Inter font, palette, branding, focus outlines, fields, buttons and dialogs. Use the existing .brand, .primary and .eyebrow components. Use icons.js for Lucide SVG icons. Keep new tool-specific rules in a separate stylesheet.
-- Follow Meet's structure. Start with a clear, short heading, the primary action, and a visible path back to the dashboard. Reuse the twilight landscape from scene.js for entry screens where appropriate. Keep the work area calm and reserve violet for important actions, red for destructive or disabled media controls.
-- Put frequent actions in the main toolbar. Put advanced options in a named, keyboard-accessible dialog. Give icon buttons accessible names, visible focus, tooltips and clear state changes.
-- Support narrow touch screens and desktop layouts, reduced motion, legible contrast, and text that can wrap. Test keyboard navigation and mobile widths before shipping. Keep a useful fallback when a browser feature is missing.
-- Preserve existing dashboard shortcuts and storage keys. Avoid placing private data or secrets in the repository.
+## Visual language
+
+- Use primex.css as the shared source of truth. Include it before each page stylesheet. Reuse .brand with .mark, .primary, .field, .round, .bar, native dialogs and the Lucide icons in icons.js. See index.html for navigation, meet.html for tool entry, setup and active states.
+- Default to graphite #101110, grouped surfaces #1E201E, raised controls #2B2D2A and ivory text #F7F8F4. Use #B4B7AF for secondary text. The light theme uses warm #F4F5F1, white surfaces, ink text and dark olive for accent text. Respect the saved theme on entry. Keep immersive video stages dark.
+- Use electric lime #D4FB51 with #11120F text for the primary action, active speaker, and important selected states. Use red for leave, destructive or recording states. Keep the rest quiet. Avoid purple gradients, full-screen scenic banners, generic marketing slogans, unnecessary badges and rows of placeholder cards.
+- Set the system sans with local Inter fallback. Use tightly tracked, medium-bold headings, sentence case, 15–17px body text, 12–14px utility text and tabular numerals for timers. Use whitespace to separate groups.
+- Use 44–48px circular icon controls, pill actions, inset segmented filters, 16px fields, 22–30px grouped surfaces and fine translucent separators. Use blur only for floating controls over changing content. Reserve the radial PrimeX mark for branding. Meet's interlocked lime loop represents conversation. Give each future tool one purposeful visual tied to its function.
+- On desktop, keep entry pages within 1120–1140px. Align actions left with one visual on the right. Put the actual work area first after entry. For calls, use large closely spaced tiles, a chat rail, and a floating bottom dock with labels. On mobile stack the entry view, keep the primary action reachable, and move secondary controls into a bottom sheet.
+- Use immediate pressed feedback and restrained, interruptible transitions. Honor reduced motion. Provide keyboard focus, accessible names and visible selected states. Review screenshots at 320px, 375px and desktop sizes, including light theme and open menus. Test real interactions before publishing.
+
+## Engineering
+
+Keep the app static under GitHub Pages /primex/ with relative URLs, no self-managed backend or secrets. Register tools in app.js with a stable ID and a separate page opened in a new tab. Preserve saved shortcuts and storage keys. Never publish private user reference files.

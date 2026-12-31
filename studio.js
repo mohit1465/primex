@@ -79,7 +79,7 @@ function composite(r){
  if(effect==='blur'){
   paint.filter='blur(14px)'
   paint.drawImage(r.image,-30,-30,700,420)
- }else crop(paint,effect==='image'?background:$('.sky canvas'))
+ }else crop(paint,effect==='image'?background:$('canvas.loop'))
  paint.restore()
 }
 async function frame(){
@@ -263,3 +263,4 @@ setInterval(()=>{
   for(const p of peers.values())p.el?.classList.toggle('speaking',p.meter?.()>.1)
  }
 },140)
+

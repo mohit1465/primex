@@ -35,6 +35,7 @@ function control(kind){
  pre.title=(on[kind]?'Turn off ':'Turn on ')+label.toLowerCase()
  pre.setAttribute('aria-label',pre.title)
  pre.classList.toggle('off',!on[kind])
+ button.dataset.label=audio?(on.audio?'Mute':'Unmute'):(on.video?'Stop video':'Start video')
  button.innerHTML=svg
  button.title=(on[kind]?'Turn off ':'Turn on ')+label.toLowerCase()
  button.setAttribute('aria-label',button.title)
@@ -240,6 +241,7 @@ function leave(text){
  tiles.replaceChildren()
  $('#messages').replaceChildren()
  display=null
+ document.querySelector('.sky').hidden=false
  stage.hidden=true
  $('main').hidden=false
  $('#start').disabled=false
@@ -260,6 +262,7 @@ $('#join').onsubmit=async e=>{
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('primex-'+key))
   host='px-'+Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
   $('main').hidden=true
+  document.querySelector('.sky').hidden=true
   stage.hidden=false
   me=tile(nameTag)
   bind(me,outgoing(),true)
@@ -270,3 +273,5 @@ $('#join').onsubmit=async e=>{
   connect(true)
  }catch{leave('Could not start the meeting. Check browser permissions and try again.')}
 }
+
+

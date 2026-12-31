@@ -9,6 +9,10 @@ if(!document.querySelector('#lobby')) dashboard()
 function dashboard(){
  const grid=$('#cards'), search=$('input'), modal=$('dialog')
  let tab=0
+ const artwork=document.createElement('canvas')
+ artwork.className='loop'
+ artwork.setAttribute('aria-hidden','true')
+ drawLoop(artwork)
  function clock(){
   const now=new Date(), h=now.getHours()
   $('#date').textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
@@ -17,6 +21,7 @@ function dashboard(){
  }
  clock();setInterval(clock,10000)
  function render(){
+  document.querySelectorAll('nav button').forEach((button,index)=>button.setAttribute('aria-pressed',String(index===tab)))
   $('#theme').innerHTML=icon(state.dark?'sun':'moon')
   let list=[{name:'PrimeX Meet',id:'meet',url:'meet.html',desc:'Host or join a video meeting.'},...state.links]
   if(tab===1)list=list.filter(t=>state.stars.includes(t.id))
@@ -53,6 +58,12 @@ function dashboard(){
     }
     card.insertBefore(remove,button)
    }
+   if(meet){
+    card.className='featured'
+    card.prepend(artwork)
+    el('.camera').innerHTML=icon('video')
+    el('a').className='primary'
+   }
    grid.append(card)
   }
  }
@@ -76,5 +87,7 @@ function dashboard(){
  }
  render()
 }
+
+
 
 

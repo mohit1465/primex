@@ -4,7 +4,7 @@ A static dashboard published from main on GitHub Pages. Serve the folder over HT
 
 ## Add a tool
 
-index.html and dashboard() in app.js provide search, shortcuts, favorites and recent tools. Register another page with a stable ID and URL in render(). scene.js draws the landscape. style.css handles themes and responsive layout.
+index.html and dashboard() in app.js provide search, shortcuts, favorites and recent tools. Register another page with a stable ID and URL in render(). scene.js renders the lime loop. primex.css defines the shared visual system. style.css and meet.css handle page layouts.
 
 ## PrimeX Meet
 
@@ -24,3 +24,4 @@ The preview requests microphone and camera access before joining. Pick another i
 - Pin a tile to focus or choose a layout and scaling under Adjust view. Picture in picture offers the grid, self, another participant or a live presentation. Keep the original tab open for audio.
 
 studio.js manages devices, effects, audio mixing and layout. features.js handles host actions, whiteboard, captions, reactions, recording and picture in picture. See AGENTS.md for new tool conventions.
+
