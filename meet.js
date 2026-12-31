@@ -1,6 +1,6 @@
 const lobby=$('#lobby'), room=$('#room'), stage=$('#call')
 const tiles=$('#tiles'), peers=new Map()
-const feedback=text=>$(stage.hidden?'output':'#notice').textContent=text
+const feedback=text=>stage.hidden?$('main output').textContent=text:toast(text)
 let key, host, peer, local, display, me, nameTag, audioContext, finished=false
 const on={audio:false,video:false}
 function enter(value){
@@ -35,7 +35,6 @@ function control(kind){
  pre.title=(on[kind]?'Turn off ':'Turn on ')+label.toLowerCase()
  pre.setAttribute('aria-label',pre.title)
  pre.classList.toggle('off',!on[kind])
- button.dataset.label=audio?(on.audio?'Mute':'Unmute'):(on.video?'Stop video':'Start video')
  button.innerHTML=svg
  button.title=(on[kind]?'Turn off ':'Turn on ')+label.toLowerCase()
  button.setAttribute('aria-label',button.title)
@@ -61,7 +60,7 @@ window.addEventListener('resize',layout)
 function show(el,info){
  el.querySelector('video').hidden=!info.video
  el.classList.toggle('presenting',!!info.screen)
- if($('#layout').value==='Focus')focusLayout()
+ focusLayout()
  const caption=el.querySelector('em')
  caption.innerHTML=info.audio?'':icon('mic-off')
  caption.append(info.name+(info.screen?' · Presenting':''))
@@ -83,6 +82,7 @@ function broadcast(data){
 }
 function refresh(){
  show(me,{...info(),name:nameTag+' (you)'})
+ roomUpdate()
  broadcast({type:'state',...info()})
 }
 function outgoing(){
@@ -98,19 +98,6 @@ async function updateTracks(){
  }
  bind(me,outgoing(),true)
  refresh()
-}
-function message(author,text){
- const line=document.createElement('p'), title=document.createElement('strong')
- title.textContent=author
- line.append(title,text)
- $('#messages').append(line)
- line.scrollIntoView({block:'nearest'})
- if($('aside').hidden)$('#toggle').classList.add('unread')
-}
-$('#toggle').onclick=$('#close').onclick=()=>{
- $('aside').hidden=!$('aside').hidden
- $('#toggle').classList.remove('unread')
- if(!$('aside').hidden)$('#chat input').focus()
 }
 $('#chat').onsubmit=e=>{
  e.preventDefault()
@@ -143,12 +130,14 @@ function attach(conn,initiator){
   if(peers.get(id)!==p)return
   peers.delete(id)
   disconnectAudio(p)
+  p.cursor?.remove()
   if(pinned===p.el)pinned=null
   p.el?.remove()
   p.call?.close()
   conn.close()
   layout()
   if(finished)return
+  roomUpdate()
   if(id===host)leave('The host left or the connection was lost. You can rejoin.')
   else feedback(p.name?p.name+' left.':'Connection failed. Try another network or rejoin.')
  }
@@ -157,7 +146,9 @@ function attach(conn,initiator){
  setTimeout(()=>{if(!p.el)drop()},20000)
  conn.on('open',()=>{
   conn.send({type:'state',...info()})
+  if(raised)conn.send({type:'hand',raised:true})
   if(isHost()){
+   conn.send({type:'board',active:!boardView.hidden})
    conn.send({type:'recording',active:!!recorder})
    for(let i=0;i<lines.length;i+=120)conn.send({type:'ink',lines:lines.slice(i,i+120)})
   }
@@ -182,6 +173,8 @@ function attach(conn,initiator){
    if(p.stream)bind(p.el,p.stream)
   }
   show(p.el,{...data,name:p.name})
+  p.muted=!data.audio
+  roomUpdate()
  })
 }
 function media(p,call){
@@ -242,6 +235,7 @@ function leave(text){
  $('#messages').replaceChildren()
  display=null
  document.querySelector('.sky').hidden=false
+ document.body.append(panel)
  stage.hidden=true
  $('main').hidden=false
  $('#start').disabled=false
@@ -264,6 +258,8 @@ $('#join').onsubmit=async e=>{
   $('main').hidden=true
   document.querySelector('.sky').hidden=true
   stage.hidden=false
+  stage.append(panel)
+  $('time').textContent='0:00'
   me=tile(nameTag)
   bind(me,outgoing(),true)
   started=Date.now()

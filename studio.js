@@ -1,19 +1,6 @@
 const panel=$('#panel'), problem=$('#problem'), preview=$('#preview video')
 let mix,recordMix,micNode,screenNode,started,pinned,locked=false
 const isHost=()=>peer?.id===host&&!!host
-function menu(id,title){
- panel.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id)
- $('#panel h2').textContent=title
- problem.textContent=''
- if(!panel.open)panel.showModal()
-}
-$('#dismiss').onclick=()=>panel.close()
-panel.onclose=()=>$('#setup').append($('#devices'))
-$('#more').onclick=()=>menu('tools','Meeting tools')
-$('#settings').onclick=$('#sources').onclick=$('#effects').onclick=()=>{
- if(!stage.hidden)$('#slot').append($('#devices'))
- menu('prefs','Devices & backgrounds')
-}
 $('#view').onclick=()=>menu('views','Adjust view')
 $('#fit').onchange=()=>tiles.style.setProperty('--fit',$('#fit').value)
 $('#layout').onchange=()=>{pinned=null;layout()}
@@ -24,18 +11,10 @@ function installPin(el,label){
  button.innerHTML=icon('pin')
  button.onclick=()=>{
   pinned=pinned===el?null:el
-  $('#layout').value=pinned?'Focus':'Grid'
+  $('#layout').value=pinned?'Focus':'Auto'
   layout()
  }
  el.append(button)
-}
-function focusLayout(){
- const target=pinned||($('#layout').value==='Focus'&&(tiles.querySelector('.presenting')||tiles.children[1]||me))
- for(const el of tiles.children){
-  el.classList.toggle('focus',target===el)
-  el.querySelector('button').classList.toggle('selected',pinned===el)
-  el.querySelector('button').setAttribute('aria-pressed',String(pinned===el))
- }
 }
 $('#full').onclick=async()=>{
  panel.close()
@@ -112,12 +91,13 @@ async function applyEffect(){
   $('#fxstatus').textContent='Effects run locally on this device.'
   frame()
   await publish()
+  mirrorPreview()
  }catch{$('#fxstatus').textContent='Could not load effects. Try another browser.'}
 }
 $('#effect').onchange=applyEffect
-$('#upload').onchange=async e=>{
+$('#upload').onchange=e=>uploadImage(e.target.files[0])
+async function uploadImage(file){
  try{
-  const file=e.target.files[0]
   if(!file)return
   background=await createImageBitmap(file)
   $('#effect').value='image'
@@ -180,7 +160,7 @@ async function source(kind,enable,id=''){
  const old=local.getTracks().find(t=>t.kind===kind)
  try{
   if(enable){
-   const constraint=kind==='video'?{width:{ideal:960},height:{ideal:540}}:{echoCancellation:true}
+   const constraint=kind==='video'?{width:{ideal:960},height:{ideal:540}}:{echoCancellation:true,noiseSuppression:document.getElementById('noise').checked}
    if(id)constraint.deviceId={exact:id}
    const stream=await navigator.mediaDevices.getUserMedia({[kind]:constraint})
    const track=stream.getTracks()[0]
@@ -193,6 +173,7 @@ async function source(kind,enable,id=''){
   if(kind==='video'){
    cameraFeed.srcObject=enable?new MediaStream(local.getVideoTracks()):null
    if(enable){await cameraFeed.play();frame()}
+   devicePreview()
   }
   if(kind==='audio'){
    stopSpeech()
@@ -222,12 +203,18 @@ async function previewDevices(){
  finally{$('#start').disabled=false}
 }
 $('#screen').onclick=async()=>{
+ if(!boardView.hidden&&!display)return feedback('Stop sharing the whiteboard before presenting your screen.')
  try{
   if(display){
    display.getTracks().forEach(t=>t.stop())
    display=null
   }else{
    display=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include'})
+   if(stage.hidden||!boardView.hidden){
+    display.getTracks().forEach(t=>t.stop())
+    display=null
+    return
+   }
    display.getVideoTracks()[0].onended=()=>{if(display)$('#screen').click()}
   }
   $('#screen').classList.toggle('selected',!!display)
@@ -263,4 +250,6 @@ setInterval(()=>{
   for(const p of peers.values())p.el?.classList.toggle('speaking',p.meter?.()>.1)
  }
 },140)
+
+
 

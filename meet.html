@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="primex.css?v=6"><link rel="stylesheet" href="meet.css?v=7">
+<link rel="stylesheet" href="primex.css?v=9"><link rel="stylesheet" href="meet.css?v=9"><link rel="stylesheet" href="room.css?v=9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%2321251b%27/%3E%3Cpath fill=%27white%27 d=%27M5 10h14v12H5zM21 14l6-4v12l-6-4z%27/%3E%3C/svg%3E"><title>PrimeX Meet</title><body class="studio">
 <section class="sky"><header><a href="./" class="brand"><span class="mark"></span>PrimeX Meet</a><a href="./">Dashboard <i data-icon="arrow-up-right"></i></a></header></section>
 <main>
@@ -23,28 +23,45 @@
 <a href="meet.html">Choose another room</a></form></div>
 <output role="status"></output></main>
 <section id="call" hidden>
-<header><div class="brand"><span class="mark"></span>PrimeX Meet</div><span id="rec" hidden>● REC</span><time></time><button id="count"></button><button id="share"><i data-icon="link-2"></i>Invite</button></header>
-<div id="space"><div id="tiles"></div>
-<aside hidden><div class="bar"><h2>Chat</h2><button id="close" type="button" title="Close chat" aria-label="Close chat"><i data-icon="x"></i></button></div>
-<div id="messages" role="log"></div>
-<form id="chat" class="bar"><input maxlength="1000" aria-label="Message" placeholder="Message everyone" required><button aria-label="Send"><i data-icon="send"></i></button></form></aside></div>
-<div id="caption" aria-live="polite"></div><div id="notice" role="status"></div>
-<div id="controls"><button id="mic" data-label="Mute"></button><button id="cam" data-label="Camera"></button><button id="screen" data-label="Share" type="button" title="Share screen and available audio" aria-label="Share screen and available audio"><i data-icon="monitor-up"></i></button><button id="react" data-label="React" type="button" title="Reactions" aria-label="Reactions"><i data-icon="smile"></i></button><button id="toggle" data-label="Chat" type="button" title="Chat" aria-label="Chat"><i data-icon="message-square"></i></button><button id="settings" data-label="Devices" type="button" title="Devices and effects" aria-label="Devices and effects"><i data-icon="settings"></i></button><button id="more" data-label="More" type="button" title="More options" aria-label="More options"><i data-icon="ellipsis"></i></button><button id="leave" data-label="Leave" type="button" title="Leave meeting" aria-label="Leave meeting"><i data-icon="phone-off"></i></button></div>
+<header><div class="brand"><span class="mark"></span>PrimeX Meet</div><div id="sessionMeta"><time></time><span id="rec" hidden>● REC</span></div>
+<button id="count" aria-label="Participants"></button><button id="share" aria-label="Copy invitation"><i data-icon="link-2"></i><span>Invite</span></button><button type="button" id="more" title="Meeting tools" aria-label="Meeting tools"><i data-icon="settings"></i></button></header>
+<div id="space"><div id="center"><div id="tiles"></div>
+<section id="board" hidden>
+<div id="paper"><canvas width="1280" height="720"></canvas></div>
+<div class="boardTools"><input aria-label="Ink color" type="color" value="#303430"><button type="button" id="erase" title="Eraser" aria-label="Eraser"><i data-icon="eraser"></i></button><button type="button" id="undo" title="Undo my last stroke" aria-label="Undo my last stroke"><i data-icon="undo-2"></i></button><button type="button" id="clear" title="Clear for everyone" aria-label="Clear for everyone"><i data-icon="trash-2"></i></button><button type="button" id="save" title="Save PNG" aria-label="Save PNG"><i data-icon="download"></i></button><button type="button" id="expand" title="Full screen" aria-label="Full screen"><i data-icon="maximize"></i></button><button id="stopBoard">Stop sharing</button></div>
 </section>
-<dialog id="panel"><div class="bar"><h2></h2><button id="dismiss" type="button" title="Close" aria-label="Close"><i data-icon="x"></i></button></div>
+<div id="caption" aria-live="polite"></div>
+<div id="controls">
+<div class="pair"><button type="button" id="audioMenu" title="Microphone options" aria-label="Microphone options"><i data-icon="chevron-up"></i></button><button id="mic"></button></div>
+<div class="pair"><button type="button" id="videoMenu" title="Camera options" aria-label="Camera options"><i data-icon="chevron-up"></i></button><button id="cam"></button></div>
+<button type="button" id="screen" title="Share screen and audio" aria-label="Share screen and audio"><i data-icon="monitor-up"></i></button><button type="button" id="react" title="Reactions" aria-label="Reactions"><i data-icon="smile"></i></button><button type="button" id="hand" title="Raise hand" aria-label="Raise hand"><i data-icon="hand"></i></button><button type="button" id="toggle" title="Chat" aria-label="Chat"><i data-icon="message-square"></i></button><button type="button" id="leave" title="Leave meeting" aria-label="Leave meeting"><i data-icon="phone-off"></i></button>
+</div></div>
+<aside hidden><div class="bar"><h2>Meeting</h2><button type="button" id="close" title="Close sidebar" aria-label="Close sidebar"><i data-icon="x"></i></button></div>
+<nav aria-label="Meeting sidebar"><button data-tab="conversation">Chat</button><button data-tab="roster">People</button><button data-tab="transcript">Transcript</button></nav>
+<section id="conversation"><div id="messages" role="log"></div>
+<form id="chat" class="bar"><input maxlength="1000" aria-label="Message" placeholder="Message everyone" required><button aria-label="Send"><i data-icon="send"></i></button></form></section>
+<section id="roster" hidden></section>
+<section id="transcript" hidden><p>Only speakers who enable captions appear here. Text stays in this tab until you leave.</p>
+<div id="entries" role="log"></div><div class="bar"><button id="transcribe">My captions</button><button type="button" id="export" title="Download transcript" aria-label="Download transcript"><i data-icon="download"></i></button></div></section>
+</aside></div>
+<div id="notice" hidden><span role="status"></span><button type="button" id="cancelToast" title="Dismiss notification" aria-label="Dismiss notification"><i data-icon="x"></i></button></div>
+</section>
+<dialog id="panel" aria-labelledby="panelTitle"><div class="bar"><h2 id="panelTitle"></h2><button id="dismiss" type="button" title="Close" aria-label="Close"><i data-icon="x"></i></button></div>
 <section id="tools">
-<button id="sources"><i data-icon="settings"></i>Devices & backgrounds</button><button id="people"><i data-icon="users"></i>People & host controls</button><button id="view"><i data-icon="layout-grid"></i>Adjust view</button><button id="pip"><i data-icon="picture-in-picture-2"></i>Picture in picture</button><button id="full"><i data-icon="maximize"></i>Full screen</button><button id="draw"><i data-icon="pencil-line"></i>Whiteboard</button><button id="cc"><i data-icon="captions"></i>Live captions</button><button id="record"><i data-icon="circle-dot"></i>Record meeting</button>
+<button id="sources"><i data-icon="sparkles"></i>Camera effects</button><button id="people"><i data-icon="users"></i>Participants</button><button id="view"><i data-icon="layout-grid"></i>Adjust view</button><button id="pip"><i data-icon="picture-in-picture-2"></i>Picture in picture</button><button id="full"><i data-icon="maximize"></i>Full screen</button><button id="draw"><i data-icon="pencil-line"></i>Whiteboard</button><button id="cc"><i data-icon="captions"></i>Live captions</button><button id="record"><i data-icon="circle-dot"></i>Record meeting</button>
 </section>
-<section id="prefs"><div id="slot"></div><label>Background<select id="effect"><option value="none">Original</option><option value="blur">Blur</option><option value="sky">PrimeX loop</option><option value="image">Custom image</option></select></label><input aria-label="Upload background" type="file" accept="image/*" id="upload"><p id="fxstatus"></p></section>
-<section id="roster"></section><section id="emojis"></section>
-<section id="views"><label>Layout<select id="layout"><option>Grid</option><option>Focus</option></select></label><label>Video size<select id="fit"><option value="cover">Fill</option><option value="contain">Fit</option></select></label></section>
+<section id="inputs"><video id="devicePreview" autoplay muted playsinline hidden></video><div id="slot"></div><label id="noiseLabel" class="switch">Noise suppression<input type="checkbox" id="noise" checked></label><button id="cameraEffects">Camera effects</button></section>
+<section id="prefs"><video id="mirror" autoplay muted playsinline></video><label>Background<select id="effect"><option value="none">Original</option><option value="blur">Blur</option><option value="sky">PrimeX loop</option><option value="image">Custom image</option></select></label>
+<label id="drop"><i data-icon="upload"></i>Drop an image or choose a file<input aria-label="Upload background" type="file" accept="image/*" id="upload"></label><p id="fxstatus"></p></section>
+<section id="emojis"></section>
+<section id="views"><label>Layout<select id="layout"><option>Auto</option><option>Grid</option><option>Focus</option><option>Speaker</option></select></label><label>Video size<select id="fit"><option value="cover">Fill</option><option value="contain">Fit</option></select></label><label class="switch">Show captions<input type="checkbox" id="showCC" checked></label><label class="switch">Show reactions<input type="checkbox" id="showEmoji" checked></label></section>
 <section id="mini"><label>Source<select id="source"></select></label><button id="pop" class="primary">Open picture in picture</button></section>
-<section id="board"><div class="bar"><input aria-label="Ink color" type="color" value="#333333"><button id="clear">Clear</button><button id="save">Save PNG</button></div><canvas width="1280" height="720"></canvas></section>
 <section id="speech"><p>Caption your own microphone for everyone. Each speaker must enable this separately. Your browser may send speech to a recognition service.</p><label>Language<input id="lang" value="en-US"></label><button id="listen">Start captions</button></section>
 <section id="capture"><p>Ask everyone for consent first. The meeting grid and audio will be saved on this device when you stop. Everyone sees a recording indicator.</p><button id="savecall">Start recording</button></section>
 <output id="problem" role="status"></output></dialog>
-<script src="icons.js?v=6"></script><script src="scene.js?v=6"></script><script src="app.js?v=6"></script>
-<script src="peerjs.min.js"></script><script src="meet.js?v=6"></script><script src="studio.js?v=6"></script><script src="features.js?v=6"></script></body></html>
+<script src="icons.js?v=9"></script><script src="scene.js?v=9"></script><script src="app.js?v=9"></script>
+<script src="peerjs.min.js"></script><script src="meet.js?v=9"></script><script src="studio.js?v=9"></script><script src="room.js?v=9"></script><script src="features.js?v=9"></script></body></html>
+
 
 
 

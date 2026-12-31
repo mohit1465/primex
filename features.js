@@ -1,5 +1,6 @@
 const reactions=['👏','❤️','😂','👍','🎉','😮','👋','🙌','💡','🔥']
 function react(name,emoji){
+ if(!$('#showEmoji').checked)return
  const el=document.createElement('div')
  el.className='reaction'
  el.style.left=10+Math.random()*42+'%'
@@ -13,63 +14,12 @@ for(const emoji of reactions){
  b.onclick=()=>{broadcast({type:'reaction',emoji});react('You',emoji);panel.close()}
  $('#emojis').append(b)
 }
-$('#react').onclick=()=>menu('emojis','Reactions')
+$('#react').onclick=()=>menu('emojis','Reactions',$('#react'))
 function button(text,action){
  const b=document.createElement('button')
  b.textContent=text;b.onclick=action
  return b
 }
-function roster(){
- const list=$('#roster')
- list.replaceChildren()
- if(isHost()){
-  list.append(button(locked?'Unlock room':'Lock room',()=>{locked=!locked;roster()}),
-   button('Mute everyone else',()=>broadcast({type:'mute'})),
-   button('End meeting for all',()=>{
-    if(!confirm('End the meeting for everyone?'))return
-    broadcast({type:'end'})
-    setTimeout(()=>leave('Meeting ended.'),300)
-   }))
- }
- for(const [id,p] of [[peer.id,{name:nameTag+' (you)'}],...peers]){
-  const row=document.createElement('div'), label=document.createElement('span')
-  label.textContent=(p.name||'Connecting…')+(id===host?' · Host':'')
-  row.append(label)
-  if(isHost()&&p.conn?.open){
-   row.append(button('Mute',()=>p.conn.send({type:'mute'})),button('Remove',()=>{
-    if(!confirm('Remove '+p.name+' from this meeting?'))return
-    p.conn.send({type:'remove'})
-    setTimeout(()=>{p.conn.close();roster()},350)
-   }))
-  }
-  list.append(row)
- }
-}
-$('#count').onclick=$('#people').onclick=()=>{roster();menu('roster','People')}
-$('#count').title='People and host controls'
-const board=$('#board canvas'), ctx=board.getContext('2d')
-let lines=[],point
-function ink(line){
- if(!Array.isArray(line)||line.length!==5||!line.slice(0,4).every(n=>Number.isFinite(n)&&Math.abs(n)<2000)||!/^#[a-f0-9]{6}$/i.test(line[4]))return
- lines.push(line)
- ctx.strokeStyle=line[4];ctx.lineWidth=5;ctx.lineCap='round'
- ctx.beginPath();ctx.moveTo(...line.slice(0,2));ctx.lineTo(...line.slice(2,4));ctx.stroke()
-}
-function wipe(){ctx.fillStyle='#fff';ctx.fillRect(0,0,1280,720);lines=[]}
-wipe()
-function position(e){
- const r=board.getBoundingClientRect()
- return [Math.round((e.clientX-r.left)*1280/r.width),Math.round((e.clientY-r.top)*720/r.height)]
-}
-board.onpointerdown=e=>{board.setPointerCapture(e.pointerId);point=position(e)}
-board.onpointermove=e=>{
- if(!point)return
- const next=position(e),line=[...point,...next,$('#board input').value]
- ink(line);point=next;broadcast({type:'ink',lines:[line]})
-}
-board.onlostpointercapture=()=>point=null
-$('#draw').onclick=()=>{menu('board','Whiteboard');broadcast({type:'board'})}
-$('#clear').onclick=()=>{if(confirm('Clear the board for everyone?')){wipe();broadcast({type:'clear'})}}
 function download(url,name){
  const a=document.createElement('a')
  a.href=url;a.download=name;a.click()
@@ -78,6 +28,9 @@ $('#save').onclick=()=>download(board.toDataURL(),'PrimeX-board.png')
 
 let recognition,captionTimer
 function caption(name,text){
+ entry($('#entries'),name,text)
+ $('#export').disabled=false
+ if(!$('#showCC').checked)return
  $('#caption').textContent=name+': '+text
  clearTimeout(captionTimer)
  captionTimer=setTimeout(()=>$('#caption').textContent='',5500)
@@ -128,9 +81,7 @@ function receive(id,p,data){
  if(!p.name)return
  if(data.type==='reaction'&&reactions.includes(data.emoji))react(p.name,data.emoji)
  if(data.type==='caption'&&typeof data.text==='string')caption(p.name,data.text.slice(0,450))
- if(data.type==='clear')wipe()
- if(data.type==='ink'&&Array.isArray(data.lines))data.lines.slice(0,120).forEach(ink)
- if(data.type==='board')feedback(p.name+' opened the whiteboard. Find it in More options.')
+ receiveRoom(id,p,data)
 }
 
 // Compose visible camera feeds without capturing browser chrome or private panels.
@@ -139,6 +90,7 @@ function compose(source){
  canvas.width=1280;canvas.height=720
  const c=canvas.getContext('2d')
  function render(){
+  if(!boardView.hidden&&(source==='all'||source==='screen')){c.drawImage(board,0,0);return}
   const list=source==='all'?[...tiles.children]:[source==='screen'?tiles.querySelector('.presenting'):source]
   const cols=Math.ceil(Math.sqrt(list.length)),w=1280/cols,h=720/Math.ceil(list.length/cols)
   c.fillStyle='#101426';c.fillRect(0,0,1280,720)
@@ -171,7 +123,7 @@ $('#pop').onclick=async()=>{
  const value=$('#source').value
  const target=value==='self'?me:peers.get(value)?.el||value
  if(!document.pictureInPictureEnabled){problem.textContent='Picture in picture is unavailable here.';return}
- if(value==='screen'&&!tiles.querySelector('.presenting')){problem.textContent='Nobody is presenting yet.';return}
+ if(value==='screen'&&boardView.hidden&&!tiles.querySelector('.presenting')){problem.textContent='Nobody is presenting yet.';return}
  if(typeof target==='string'&&!['screen','all'].includes(target))return
  const composite=compose(target)
  const video=document.createElement('video')
@@ -230,7 +182,7 @@ function teardown(){
  preview.hidden=true
  if(audioContext&&audioContext.state!=='closed')audioContext.close()
  audioContext=null
- pinned=null;locked=false;wipe()
+ pinned=null;locked=false;resetRoom()
  $('#caption').textContent=''
 }
 if(location.hash)enter(location.hash.slice(1))
