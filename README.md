@@ -8,7 +8,7 @@ index.html and dashboard() in app.js provide search, shortcuts, favorites and re
 
 ## PrimeX Meet
 
-meet.html, meet.css and meet.js implement the lobby, call grid, screen sharing, chat and controls. Edit these files to extend the meeting UI. Meeting links use the page URL and a fragment. The first participant claims the host address and introduces subsequent guests. Keep the host tab open. If the host leaves, guests must rejoin. Anyone with the code can request to join. Share privately and use a fresh room for each meeting.
+meet.html, meet.css and meet.js implement the lobby, call grid, screen sharing, chat and controls. Edit these files to extend the meeting UI. Meeting links use the page URL and a fragment. The first participant claims the host address and introduces subsequent guests. Use Leave to transfer hosting to another participant. Closing the tab abruptly may interrupt the room. Optional passwords apply to the live session. Screen capture and shared audio depend on browser support. Anyone with the code can request to join. Share privately and use a fresh room for each meeting.
 
 PeerJS 1.5.5 is bundled locally. Its public cloud service exchanges connection setup information including room metadata. Google and Cloudflare STUN servers assist connectivity. These third parties see connection information. Direct WebRTC connections can expose network addresses to other participants. There is no TURN relay, so some networks cannot connect. Each browser sends media to every other participant, which suits small groups. Screen sharing replaces the camera stream on supported browsers. Chat is in memory and has no history for late joiners.
 
@@ -47,3 +47,7 @@ Waiting guests have a control connection to the host. They receive meeting strea
 captions.js attaches a separate audio worklet (voice.js) to each available microphone stream. Segments are labeled by participant and processed serially by speech-worker.js. The first use downloads the Transformers.js runtime from jsDelivr and Xenova/whisper-tiny model files from Hugging Face. Translation uses an installed browser Translator language pack or an optional Xenova/opus-mt model in translate-worker.js for supported pairs involving English. Some pairs have no available model. Original speech is shown while translation loads or when unavailable. Translation changes text only.
 
 Plan for large initial downloads, especially for translation. Processing speed and accuracy depend on the device, language, microphone and overlapping conversations. Captioning can fall behind or skip segments. Audio and transcript content are processed locally. The downloads require external connectivity. Speech is not transcribed until the viewer enables it.
+
+## PrimeX Code
+
+Open code.html over HTTP or HTTPS. The explorer, editor and output share an edge-to-edge workspace. Run with Ctrl+Enter. HTML, CSS and linked JavaScript use the preview. Standalone JavaScript, TypeScript, SQLite, Lua, JSON and Python use the console. Python downloads Pyodide on demand. Other syntax modes may only support editing. Projects stay in browser storage. Export a ZIP for backup.
