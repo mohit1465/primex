@@ -18,7 +18,7 @@ function send(msg){
 }
 function cursor(p){
  if(!ready||performance.now()-lastCursor<50)return
- lastCursor=performance.now();send({type:'cursor',p})
+ lastCursor=performance.now();send({type:'cursor',p,page})
 }
 function broadcastChanges(changes){if(ready)send({type:'changes',changes})}
 function previewObjects(list){
@@ -43,16 +43,16 @@ function receive(c,m){
  if(!m||typeof m!=='object')return
  if(!guest){
   m.by=c.peer
-  if(!['cursor','changes','preview','hello','timer','title','talk','meet'].includes(m.type))return
+  if(!['page','cursor','changes','preview','hello','timer','title','talk','meet'].includes(m.type))return
  }
  if(m.type==='snapshot'&&guest){
-  loadBoard(m.board);loaded=true;ready=true;timer(Number(m.deadline)||0,false)
+  loadBoard(m.board);loaded=true;ready=true;timer(Number(m.deadline)||0,false,+m.totalSeconds||300,+m.paused||0)
   for(const [id,n] of m.people)person(id,n)
   save();paintMembers();return
  }
  if(m.type==='hello')person(m.by,m.name)
  if(m.type==='left'&&guest)departed(m.id)
- if(m.type==='cursor'&&peers.has(m.by)){peers.get(m.by).p=m.p;paint()}
+ if(m.type==='cursor'&&peers.has(m.by)){peers.get(m.by).p=m.p;peers.get(m.by).page=m.page;paint()}
  if(['changes','preview'].includes(m.type)&&Array.isArray(m.changes)){
   if(m.type==='preview'){
    for(const [id,value] of m.changes){
@@ -69,7 +69,10 @@ function receive(c,m){
   if(m.type==='changes'){save();redraw()}else paint()
  }
  if(m.type==='title'){boardName=String(m.name).slice(0,70);redraw();save()}
- if(m.type==='timer')timer(Number(m.t)||0,false)
+ if(m.type==='page'&&typeof m.item?.id==='string'){
+  const list=pages.filter(p=>p.id!==m.item.id);setPages([...list,m.item]);save();redraw()
+ }
+ if(m.type==='timer')timer(Number(m.t)||0,false,+m.duration||300,+m.remaining||0)
  if(m.type==='talk'&&mic&&peers.has(m.by))callPeer(m.by)
 
  if(!guest)for(const other of channels.values())if(other!==c&&other.open)other.send(m)
@@ -77,7 +80,7 @@ function receive(c,m){
 function attach(c){
  c.on('open',()=>{
   channels.set(c.peer,c)
-  if(!guest)c.send({type:'snapshot',board:snapshot(),deadline,people:[[client.id,myName],...[...peers].map(([id,v])=>[id,v.name])]})
+  if(!guest)c.send({type:'snapshot',board:snapshot(),deadline,totalSeconds,paused,people:[[client.id,myName],...[...peers].map(([id,v])=>[id,v.name])]})
   else send({type:'hello'})
  })
  c.on('data',m=>{try{receive(c,m)}catch{toast('Could not read a shared edit.')}})
@@ -172,4 +175,3 @@ window.addEventListener('resize',()=>{
  width=innerWidth;height=innerHeight;paint()
 })
 init()
-

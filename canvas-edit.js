@@ -7,7 +7,7 @@ const turn=(x,y,degrees)=>{
 }
 const lineObject=o=>o.type==='line'||o.type==='arrow'
 function envelope(o){
- if(lineObject(o))return bounds([endpoint(o,false),endpoint(o,true)].map(p=>({...p,w:0,h:0})))
+ if(lineObject(o))return bounds(routePoints(o).map(p=>({...p,w:0,h:0})))
  const c=center(o),a=turn(o.w,0,o.angle),b=turn(0,o.h,o.angle)
  const w=Math.abs(a.x)+Math.abs(b.x),h=Math.abs(a.y)+Math.abs(b.y)
  return {x:c.x-w/2,y:c.y-h/2,w,h}
@@ -47,7 +47,7 @@ function transformSelection(p,e){
  const {r,handle:i,p:a}=drag,c=center(r)
  if(i>=9){
   const line=selection()[0],other=endpoint(line,i===9)
-  line[i===9?'from':'to']=line.type==='arrow'?over(p,line)?.id:undefined
+  if(line.type==='arrow')connectEnd(line,p,i===10)
   lineBox(line,i===9?p:other,i===9?other:p);return
  }
  const rotate=i===8
@@ -104,7 +104,7 @@ function positionText(){
  const width=Math.min(innerWidth-26,Math.max(40,(o.w-(plain?0:18))*z)),font=Math.max(6,o.size*z)
  const style=inline.style
  style.width=width+'px';style.fontSize=font+'px';style.fontWeight=o.bold?'700':'500'
- style.textAlign=plain||frame?'left':'center';style.height='0px'
+ style.fontFamily=o.font||'Inter';style.letterSpacing=(o.tracking||0)*z+'px';style.fontStyle=o.italic?'italic':'normal';style.textDecoration=o.underline?'underline':'none';style.lineHeight=(o.leading||124)/100;style.textAlign=o.align||(plain||frame?'left':'center');style.height='0px'
  const h=Math.min(Math.max(110,innerHeight*.46),Math.max(inline.scrollHeight,font*1.24))
  style.height=h+'px';style.overflowY='auto';style.maxHeight=Math.max(110,innerHeight*.46)+'px'
  const c=center(o)
@@ -128,7 +128,7 @@ function editText(o){
  typing={id:o.id,original:o.text,prior}
  paint();context.hidden=true
  const text=[...world.querySelectorAll('[data-id]')].find(el=>el.dataset.id===o.id)?.querySelector('text')
- inline.style.color=text?.getAttribute('fill')|| (o.type==='text'?o.fill:ink)
+ inline.style.color=o.type==='text'?o.fill:text?.getAttribute('fill')||ink
  inline.value=o.text;inline.hidden=false
  document.body.classList.add('writing')
  positionText();inline.focus({preventScroll:true});inline.select()
@@ -140,7 +140,7 @@ function finishText(keep){
  if(keep&&o&&!o.locked&&value!==original){
   edit(()=>{
    o.text=value
-   if(o.type==='text')o.h=Math.max(o.size*1.25,wrapped(o).length*o.size*1.24)
+   if(o.type==='text')o.h=Math.max(o.size*1.25,wrapped(o).length*o.size*(o.leading||124)/100)
   })
  }else redraw()
 }
@@ -162,7 +162,7 @@ window.addEventListener('resize',positionText)
 window.addEventListener('pagehide',()=>finishText(true))
 const measure=document.createElement('canvas').getContext('2d')
 function wrapped(o){
- measure.font=(o.bold?700:500)+' '+o.size+'px Inter, Arial, sans-serif'
+ measure.font=(o.italic?'italic ':'')+(o.bold?700:500)+' '+o.size+'px '+(o.font||'Inter')+', Arial, sans-serif';measure.letterSpacing=(o.tracking||0)+'px'
  const max=Math.max(40,o.w-(o.type==='text'?0:18)),lines=[]
  for(const para of o.text.split('\n')){
   let chunk=''
@@ -186,7 +186,7 @@ function panelLayout(){
  inspector.hidden=!wide.matches||localStorage.canvasProps==='off'
  document.body.classList.toggle('hasLayers',!layers.hidden)
  document.body.classList.toggle('hasProps',!inspector.hidden)
- $('#side [data-act=layers]').setAttribute('aria-pressed',String(!layers.hidden))
+ if(typeof syncSwitch==='function')syncSwitch()
  $('#toggleProps').setAttribute('aria-pressed',String(!inspector.hidden))
 }
 function togglePanel(left,force){
@@ -195,14 +195,14 @@ function togglePanel(left,force){
  panelLayout();refreshPanels()
 }
 function renderLayers(){
- const scroll=layerList.scrollTop
+ $('#pageName').textContent=pageTitle()+'  ▾';const scroll=layerList.scrollTop
  layerList.replaceChildren()
  const term=$('#filterLayers').value.toLowerCase()
- for(const o of all().reverse()){
+ for(const o of layerTree()){
   const label=layerName(o)
   if(!label.toLowerCase().includes(term))continue
   const row=document.createElement('div')
-  row.className='layerRow'
+  row.className='layerRow';row.style.paddingLeft=Math.min(70,ancestors(o).length*14)+'px'
   row.draggable=!o.locked
   row.ondragstart=e=>{
    e.dataTransfer.setData('application/x-primex-layer',o.id)
@@ -212,15 +212,24 @@ function renderLayers(){
    if(!e.dataTransfer.types.includes('application/x-primex-layer'))return
    e.preventDefault()
    const rect=row.getBoundingClientRect()
-   row.dataset.drop=e.clientY<rect.top+rect.height/2?'above':'below'
+   const y=(e.clientY-rect.top)/rect.height
+   row.dataset.drop=o.type==='frame'&&y>.24&&y<.76?'inside':y<.5?'above':'below'
   }
   row.ondragleave=e=>{if(!row.contains(e.relatedTarget))delete row.dataset.drop}
   row.ondrop=e=>{
    e.preventDefault()
    const a=objects.get(e.dataTransfer.getData('application/x-primex-layer'))
-   const below=row.dataset.drop==='below'
+   const below=row.dataset.drop==='below',into=row.dataset.drop==='inside'
    delete row.dataset.drop
    if(!a||a===o||a.locked)return
+   if(into){
+    if(ancestors(o).includes(a)||lineObject(a)||o.locked)return toast('Cannot nest that layer here.')
+    edit(()=>{
+     a.parent=o.id;a.order=++zIndex
+     moveChild(a,o.x+24,o.y+40)
+    })
+    return
+   }
    if((a.type==='frame')!==(o.type==='frame'))return toast('Frames stay behind the other layers.')
    const ordered=all().reverse().filter(f=>f!==a)
    const i=ordered.indexOf(o)+(below?1:0)

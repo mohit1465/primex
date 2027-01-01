@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>PrimeX Canvas</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="primex.css"><link rel="stylesheet" href="canvas.css?v=2">
-<body>
+<title>PrimeX Canvas</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="primex.css"><link rel="stylesheet" href="canvas.css?v=3">
+<link rel="stylesheet" href="picker.css"><body>
 <svg id="stage" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Canvas. Drag to create or move objects. Space and drag to pan."><g id="world"></g></svg>
 <header>
 <div class="bar glass" id="project"><a href="./" class="brand" title="PrimeX dashboard"><span class="mark"></span><span>PrimeX Canvas</span></a><button id="projectMenu"><span id="title">Untitled</span><i data-icon="chevron-down"></i></button></div>
-<div class="bar glass" id="right"><button id="toggleProps" title="Properties" data-icon="panel-right"></button><div id="members"></div><button data-act="mic" data-icon="mic-off" title="Voice chat"></button><button data-act="meet" data-icon="video" title="Open Meet"></button><button data-act="present" data-icon="play" title="Present frames"></button><button class="primary" data-act="share"><i data-icon="users"></i>Share</button></div>
+<div class="bar glass" id="history"><button data-act="undo" title="Undo" data-icon="undo-2"></button><button data-act="redo" title="Redo" data-icon="redo-2"></button></div><div class="bar glass" id="right"><button id="toggleProps" title="Properties" data-icon="panel-right"></button><div id="members"></div><button data-act="mic" data-icon="mic-off" title="Voice chat"></button><button data-act="meet" data-icon="video" title="Open Meet"></button><button data-act="present" data-icon="play" title="Present frames"></button><button class="primary" data-act="share"><i data-icon="users"></i>Share</button></div>
 </header>
-<div class="bar glass" id="side"><button data-act="layers" title="Layers" data-icon="layers"></button><button data-act="templates" title="Templates" data-icon="layout-grid"></button><button data-act="comments" title="Comments" data-icon="message-square"></button><button data-act="timer" title="Timer" data-icon="timer"></button></div>
-<div class="bar glass" id="history"><button data-act="undo" title="Undo" data-icon="undo-2"></button><button data-act="redo" title="Redo" data-icon="redo-2"></button></div>
+<button id="locate" hidden title="Go to selection" data-icon="arrow-right"></button><div class="bar glass" id="side"><button data-act="layers" title="Layers" data-icon="layers"></button><button data-act="pages" title="Pages" data-icon="files"></button><button data-act="components" title="Components" data-icon="diamond"></button><button data-act="templates" title="Templates" data-icon="layout-grid"></button><button data-act="comments" title="Comments" data-icon="message-square"></button><button data-act="timer" title="Timer" data-icon="timer"></button></div>
+
 <div class="bar glass" id="zoom"><button data-act="out" title="Zoom out" data-icon="minus"></button><button data-act="fit" title="Fit board" id="percent">100%</button><button data-act="in" title="Zoom in" data-icon="plus"></button></div>
 <div class="bar glass" id="context" hidden></div>
 <nav id="dock" class="glass" aria-label="Drawing tools"></nav>
@@ -22,8 +22,8 @@
 <div id="editActions" class="bar glass"><button data-icon="x" title="Cancel text"></button><button class="primary" data-icon="check" title="Finish text"></button></div><div id="measure" hidden></div>
 <div class="glass rail" id="layerPanel" hidden>
 <div class="bar"><h2>Layers</h2><span id="layerCount"></span><button id="collapseLayers" data-icon="panel-left" title="Collapse layers"></button></div>
-<label class="field"><i data-icon="search"></i><input aria-label="Filter layers" placeholder="Filter layers" id="filterLayers"></label>
+<button id="pageName" title="Switch page"></button><label class="field"><i data-icon="search"></i><input aria-label="Filter layers" placeholder="Filter layers" id="filterLayers"></label>
 <div id="layerList"></div></div>
 <div class="glass rail" id="inspector" hidden><div class="bar"><h2>Properties</h2><button id="collapseProps" title="Collapse properties" data-icon="panel-right"></button></div><section id="propertyList"></section></div>
 
-<script src="icons.js"></script><script src="peerjs.min.js"></script><script src="canvas.js?v=2"></script><script src="canvas-tools.js?v=2"></script><script src="canvas-edit.js?v=2"></script><script src="canvas-live.js?v=2"></script><script src="pill.js"></script></body></html>
+<script src="picker.js"></script><script src="icons.js"></script><script src="peerjs.min.js"></script><script src="canvas.js?v=3"></script><script src="canvas-tools.js?v=3"></script><script src="canvas-edit.js?v=3"></script><script src="canvas-design.js?v=3"></script><script src="canvas-live.js?v=3"></script><script src="pill.js"></script></body></html>

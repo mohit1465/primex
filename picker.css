@@ -1,0 +1,17 @@
+dialog.pxPicker{width:min(328px,94vw);padding:18px;border-radius:24px;background:var(--surface);color:var(--text);border:1px solid var(--line);overflow:auto}
+.pxPicker :is(.pxHeading,.pxModes,.pxLine,.pxStops,.pxRecent,label){display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 0 12px}
+.pxPicker label{font-size:12px;color:var(--muted)}
+.pxPicker button{padding:0 10px;min-width:30px;height:34px;width:auto;border:none;color:var(--text);background:var(--raised);font-size:13px;border-radius:22px}
+.pxPicker .pxModes button,.pxPicker .pxStops button{flex:1}
+.pxPicker .pxModes button[aria-pressed=true],.pxPicker .primary:is(button,:hover){background:var(--lime);color:#11120f}
+.pxPicker .pxStops button[aria-pressed=true]{outline:2px solid var(--text);outline-offset:2px}
+.pxPicker .primary{width:100%;height:42px;min-height:42px}
+.pxPicker .pxSat{height:clamp(100px,23vh,176px);position:relative;background:linear-gradient(transparent,#000),linear-gradient(90deg,white,transparent),hsl(var(--h) 100% 50%);border-radius:14px;touch-action:none;margin-bottom:14px;cursor:crosshair}
+.pxSat b{position:absolute;width:16px;height:16px;border:2px solid white;box-shadow:0 0 3px #000;border-radius:50%;transform:translate(-50%,-50%)}
+.pxPicker input[type=range]{padding:0;flex:1;height:12px;accent-color:var(--accent)}
+.pxPicker input.pxHue{appearance:none;background:linear-gradient(90deg,red,yellow,lime,cyan,blue,magenta,red);border-radius:12px}
+.pxPicker .pxLine input{width:110px;height:36px;font:14px monospace;padding:0 10px}
+.pxSample{flex:1;height:36px;border-radius:12px}
+.pxPicker .pxRecent{gap:4px}
+.pxPicker .pxRecent button{min-width:0;flex:1;height:auto;aspect-ratio:1;padding:0;border:1px solid var(--line)}
+button.pxInk:before{content:'';display:block;width:23px;height:23px;border-radius:50%;background:var(--inkColor);border:2px solid #ffffff85}

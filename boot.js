@@ -3,9 +3,7 @@ require(['vs/editor/editor.main'],async()=>{
  for(const src of ['disk','code','workspace','tools','accounts','execute','pill']){
   await new Promise((resolve,reject)=>{
    const tag=document.createElement('script')
-   tag.src=src+'.js?v=15';tag.onload=resolve;tag.onerror=reject;document.body.append(tag)
+   tag.src=src+'.js?v=16';tag.onload=resolve;tag.onerror=reject;document.body.append(tag)
   })
  }
 })
-
-

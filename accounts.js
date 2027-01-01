@@ -314,3 +314,12 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyF'){e.preventDefault();e.stopImmediatePropagation();searchWorkspace()}
 },true)
 
+
+extraCommands['Insert color or gradient · Color picker']=()=>{
+ if(!editor.getModel())return
+ const range=editor.getSelection(),doc=editor.getModel()
+ const selected=doc.getValueInRange(range)
+ primePicker({color:/^#[0-9a-f]{6}$/i.test(selected)?selected:'#d4fb51',gradients:true,label:'Insert CSS'},p=>{
+  if(doc===editor.getModel()){editor.focus();editor.executeEdits('paint',[{range,text:p.css}]);editor.pushUndoStop()}
+ })
+}

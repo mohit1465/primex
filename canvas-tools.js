@@ -1,7 +1,7 @@
 'use strict'
 const voter=localStorage.canvasVoter||(localStorage.canvasVoter=uid())
 let section=$('aside section')
-function hide(){panel='';side.hidden=true}
+function hide(){panel='';side.hidden=true;side.classList.remove('leftPane');syncSwitch()}
 function row(label,sym,fn,danger=false){
  const b=button(label,sym,fn),s=document.createElement('span');s.textContent=label;b.append(s)
  if(danger)b.className='danger'
@@ -12,6 +12,7 @@ function divider(){section.append(document.createElement('hr'))}
 function patch(values,shared=false){
  edit(()=>{
   for(const o of editable()){
+   if(o.type==='frame'&&('x' in values||'y' in values))moveChild(o,values.x??o.x,values.y??o.y)
    Object.assign(o,values)
    if(shared&&o.component)for(const a of objects.values())if(a.component===o.component&&!a.locked)Object.assign(a,values)
   }
@@ -19,34 +20,34 @@ function patch(values,shared=false){
 }
 function field(parent,label,k){
  const el=document.createElement('label'),input=document.createElement('input'),o=selection()[0]
- el.textContent=label;input.dataset.key=k;input.type=k==='fill'||k==='stroke'?'color':'number';input.value=input.type==='color'?o[k]:Math.round(o[k]*(k==='opacity'?100:1))
+ el.textContent=label;input.dataset.key=k;input.type=k==='fill'||k==='stroke'?'color':'number';input.value=input.type==='color'?o[k]:Math.round((o[k]??({gap:16,padding:20,leading:124}[k]||0))*(k==='opacity'?100:1))
  input.onchange=()=>{
   let v=input.type==='color'?input.value:Number(input.value)
   if(k==='opacity')v=clamp(v/100,0,1)
   if(['w','h','size'].includes(k))v=clamp(v,1,20000)
-  if(['radius','weight'].includes(k))v=clamp(v,0,500)
+  if(k==='leading')v=clamp(v,50,500);if(['gap','padding','radius','weight'].includes(k))v=clamp(v,0,500)
   patch({[k]:v},!['x','y','w','h','angle'].includes(k))
  }
- el.append(input);parent.append(el)
+ el.append(input);parent.append(el);if(input.type==='number')scrub(el,input,o,k)
 }
 function colors(parent){
  for(const c of palette){
   const b=document.createElement('button');b.title=c;b.setAttribute('aria-label','Color '+c);b.className='swatch';b.style.setProperty('--c',c)
-  b.onclick=()=>{color=c;penColor=c;const o=selection()[0];if(o)patch({[['arrow','pen','line'].includes(o.type)?'stroke':'fill']:c},true)}
+  b.onclick=()=>{color=c;penColor=c;const o=selection()[0];if(o)patch(['arrow','pen','line'].includes(o.type)?{stroke:c}:{fill:c,gradient:'Solid'},true)}
   parent.append(b)
  }
 }
-function remove(){edit(()=>{for(const o of editable())objects.delete(o.id);selected.clear()});hide()}
-function copy(){clip=selection().map(clone)}
+function remove(){edit(()=>{for(const o of editable()){if(o.type==='frame')for(const a of descendants(o))objects.delete(a.id);objects.delete(o.id)};selected.clear()});hide()}
+function copy(){clip=[...new Set(selection().flatMap(a=>[a,...(a.type==='frame'?descendants(a):[])]))].map(clone)}
 function paste(){
  if(!clip.length)return
  const map=new Map(clip.map(o=>[o.id,uid()]))
  edit(()=>{
   selected.clear()
   for(const item of clip){
-   const o=clone(item);o.id=map.get(item.id);o.z=++zIndex;o.x+=30;o.y+=30;o.locked=false
+   const o=clone(item);o.id=map.get(item.id);o.page=page;o.parent=map.get(item.parent)||undefined;o.z=++zIndex;o.x+=30;o.y+=30;o.locked=false
    if(o.group){if(!map.has(o.group))map.set(o.group,uid());o.group=map.get(o.group)}
-   for(const key of ['from','to'])if(map.has(o[key]))o[key]=map.get(o[key])
+   for(const key of ['from','to'])if(map.has(o[key]))o[key]=map.get(o[key]);else if(!currentPage(item))delete o[key]
    objects.set(o.id,o);selected.add(o.id)
   }
  });copy()
@@ -69,8 +70,8 @@ function layerName(o){return o.label||o.text||o.type[0].toUpperCase()+o.type.sli
 function properties(os,o,name){
   if(!o){hide();return}
   const fields=document.createElement('div');fields.className='fields';section.append(fields)
-  for(const [label,k] of [['X','x'],['Y','y'],['Width','w'],['Height','h'],['Rotation','angle'],['Opacity %','opacity'],['Fill','fill'],['Stroke','stroke'],['Line width','weight'],['Corner radius','radius'],['Text size','size']])field(fields,label,k)
-  row('Bold text','type',()=>patch({bold:!o.bold},true))
+  for(const [label,k] of [['X','x'],['Y','y'],['Width','w'],['Height','h'],['Rotation','angle'],['Opacity %','opacity'],['Line width','weight'],['Corner radius','radius'],['Text size','size']])field(fields,label,k)
+  designControls(os,o)
   row('Rename layer','pencil',()=>ask('Layer name',o.label||'',label=>patch({label})))
   row('Bring to front','chevron-up',()=>patch({z:++zIndex}))
   row('Send to back','chevron-down',()=>patch({z:Math.min(...all().map(a=>a.z))-1}))
@@ -95,10 +96,10 @@ function properties(os,o,name){
 function show(name){
  if(wide.matches&&name==='properties'){hide();togglePanel(false,true);return}
  if(wide.matches&&name==='layers'){hide();togglePanel(true,true);return}
- panel=name;side.classList.toggle('layerSheet',name==='layers');side.hidden=false;section.replaceChildren()
- $('aside h2').textContent=({menu:'Board',templates:'Templates',layers:'Layers',properties:'Properties',shapes:'Shapes',comments:'Comments',color:'Color',more:'Tools',export:'Export',boards:'My boards',timer:'Focus timer',share:'Collaborate',help:'Shortcuts',components:'Components'})[name]
+ panel=name;side.classList.toggle('leftPane',leftTabs.includes(name));syncSwitch();side.classList.toggle('layerSheet',name==='layers');side.hidden=false;section.replaceChildren()
+ $('aside h2').textContent=({pages:'Pages',menu:'Board',templates:'Templates',layers:'Layers',properties:'Properties',shapes:'Shapes',comments:'Comments',color:'Color',more:'Tools',export:'Export',boards:'My boards',timer:'Focus timer',share:'Collaborate',help:'Shortcuts',components:'Components'})[name]
  const os=selection(),o=os[0]
- if(name==='menu'){
+ if(name==='pages'){pageMenu()}else if(name==='menu'){
   row('Rename board','pencil',()=>ask('Board name',boardName,t=>{if(t){boardName=t.slice(0,70);save();redraw();send({type:'title',name:boardName})}}))
   row('Duplicate board','copy',()=>{
    if(live)return toast('Disconnect sharing to duplicate.')
@@ -127,7 +128,7 @@ function show(name){
  }else if(name==='layers'||name==='comments'||name==='components'){
   if(name==='comments')row('Add comment','plus',()=>{mode('comment');hide()})
   if(name==='components')info('Create linked copies in Properties. Style changes sync across instances.')
-  const entries=all().reverse().filter(a=>name==='layers'||(name==='comments'?a.type==='comment':a.component))
+  let entries=all().reverse().filter(a=>name==='layers'||(name==='comments'?a.type==='comment':a.component));if(name==='components')entries=[...new Map(entries.map(a=>[a.component,a])).values()]
   if(!entries.length)info('Nothing here yet.')
   for(const a of entries){
    const b=row((a.author?a.author+' · ':'')+layerName(a),a.locked?'lock':a.hidden?'circle-dot':name==='comments'?'message-square':'layers',()=>{
@@ -146,7 +147,7 @@ function show(name){
   properties(os,o,name)
  }else if(name==='color'){
   const el=document.createElement('div');el.className='colors';section.append(el);colors(el)
-  if(o){field(section,'Fill','fill');field(section,'Stroke','stroke')}
+  if(o){if(!lineObject(o))paintChoice(o,'fill');paintChoice(o,'stroke')}else row('Custom color','palette',()=>primePicker({color,alpha:false},p=>{color=penColor=p.color}))
   info('Pen width')
   for(const n of [2,4,8,16])row(n+' px','pencil',()=>{lineWidth=n;if(o)patch({weight:n},true);hide()})
  }else if(name==='more'){
@@ -156,7 +157,7 @@ function show(name){
    }
    divider()
   }
-  for(const [id,text,sym] of [['layers','Layers','layers'],['templates','Templates','layout-grid'],['components','Components','diamond'],['color','Drawing style','palette'],['comments','Comments','message-square'],['timer','Focus timer','timer'],['export','Export','download']])row(text,sym,()=>show(id))
+  for(const [id,text,sym] of [['pages','Pages','files'],['layers','Layers','layers'],['templates','Templates','layout-grid'],['components','Components','diamond'],['color','Drawing style','palette'],['comments','Comments','message-square'],['timer','Focus timer','timer'],['export','Export','download']])row(text,sym,()=>show(id))
   divider()
   row('Find on board','search',findOnBoard)
   row('Select all','square',()=>{mode('select');select(all().filter(a=>!a.hidden));hide()})
@@ -167,8 +168,7 @@ function show(name){
   row(light?'Dark theme':'Light theme',light?'moon':'sun',()=>{light=!light;document.body.classList.toggle('light',light);penColor=light?ink:palette[6];show(name)})
   row('Full screen','maximize',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())
  }else if(name==='timer'){
-  for(const minutes of [1,3,5,10,15,25])row(minutes+' minutes','timer',()=>{timer(Date.now()+minutes*60000);hide()})
-  row('Stop timer','circle-stop',()=>{timer(0);hide()})
+  watchMenu()
  }else if(name==='export'){
   for(const format of ['PNG','SVG','PDF','Project JSON'])row(format,'download',()=>exportBoard(format))
   if(o)row('Selection as PNG','download',()=>exportBoard('PNG',os))
@@ -180,7 +180,7 @@ function show(name){
 function template(label){
  const start=objects.size?Math.max(...all().map(o=>o.x+o.w))+140:-410,y=-215,added=[]
  function add(t,x,dy,w,h,fill,text,extra={}){
-  const a=make(t,start+x,y+dy,w,h,{fill,text,...extra});added.push(a);return a
+  const a=make(t,start+x,y+dy,w,h,{fill,text,...extra});if(t!=='frame')nest(a);added.push(a);return a
  }
  function link(a,b){
   const line=add('arrow',0,0,1,1,color,'',{from:a.id,to:b.id,stroke:'#91968a',weight:3,z:-1})
@@ -212,11 +212,11 @@ function template(label){
  hide();fit(added)
 }
 let deadline=0
-function timer(t,local=true){deadline=t;if(local)send({type:'timer',t});updateTimer()}
+function timer(t,local=true,duration=totalSeconds,remaining=0){deadline=t;totalSeconds=duration;paused=remaining;if(local)send({type:'timer',t,duration,remaining});updateTimer()}
 function updateTimer(){
  const sec=Math.max(0,Math.ceil((deadline-Date.now())/1000))
  $('#countdown').hidden=!sec;$('#countdown').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
- if(deadline&&!sec){deadline=0;toast('Time’s up')}
+ refreshWatch(sec);if(deadline&&!sec){deadline=0;toast('Time’s up')}
 }
 setInterval(updateTimer,500)
 let frames=[]
@@ -227,12 +227,12 @@ function present(){
 }
 function go(n){slide=clamp(slide+n,0,frames.length-1);fit([frames[slide]]);$('#slides span').textContent=(slide+1)+' / '+frames.length}
 const actions={present,prev:()=>go(-1),next:()=>go(1),exit:()=>{slide=-1;document.body.classList.remove('presenting');$('#slides').hidden=true;fit()},undo:()=>rewind(true),redo:()=>rewind(false),in:()=>zoom(view.z*1.25),out:()=>zoom(view.z/1.25),fit:()=>fit(),meet:()=>window.open('meet.html#'+(ready?room.slice(9):uid()).replaceAll('-','').slice(0,16),'_blank','noopener'),mic:()=>voice()}
-for(const el of $$('[data-act]'))el.onclick=()=>{const id=el.dataset.act;if(id==='layers'&&wide.matches){hide();togglePanel(true)}else if(actions[id])actions[id]();else if(panel===id)hide();else show(id)}
+for(const el of $$('[data-act]'))el.onclick=()=>{const id=el.dataset.act;if(id==='layers'&&wide.matches){const active=leftTabs.includes(panel);hide();togglePanel(true,active)}else if(actions[id])actions[id]();else if(panel===id)hide();else show(id)}
 $('#projectMenu').onclick=()=>panel==='menu'?hide():show('menu')
 $('#close').onclick=hide
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('aside,dialog,#projectMenu,[data-act]'))hide()})
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('aside,dialog,#projectMenu,[data-act],#watch')&&!leftTabs.includes(panel))hide()})
 document.addEventListener('keydown',e=>{
- if(e.target.matches('input,textarea')||$('dialog').open)return
+ if(e.target.matches('input,textarea,select')||document.querySelector('dialog[open]'))return
  const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey
  if(slide>=0){if(k==='escape')actions.exit();else if(k==='arrowright'||k===' ')go(1);else if(k==='arrowleft')go(-1);return}
  if(ctrl){
@@ -244,20 +244,20 @@ document.addEventListener('keydown',e=>{
  if(k==='1')fit()
  if(k==='delete'||k==='backspace')remove()
  if(k==='enter')editText(selection()[0])
- if(k.startsWith('arrow')){e.preventDefault();edit(()=>{for(const o of editable())o[['arrowup','arrowdown'].includes(k)?'y':'x']+=(['arrowup','arrowleft'].includes(k)?-1:1)*(e.shiftKey?10:1)})}
+ if(k.startsWith('arrow')){e.preventDefault();edit(()=>{for(const o of movingSet())o[['arrowup','arrowdown'].includes(k)?'y':'x']+=(['arrowup','arrowleft'].includes(k)?-1:1)*(e.shiftKey?10:1)})}
  const t={v:'select',h:'pan',p:'pen',n:'note',t:'text',r:'rect',o:'ellipse',a:'arrow',e:'eraser',f:'frame',c:'comment'}[k];if(t)mode(t)
 })
 window.onkeyup=()=>space=false
 window.onblur=()=>space=false
 
 function loadBoard(data){
- objects.clear();ghosts.clear();selected.clear();undo=[];redo=[];zIndex=0
+ setPages(data.pages);page=pages.some(p=>p.id===data.page)?data.page:pages[0].id;objects.clear();ghosts.clear();selected.clear();undo=[];redo=[];zIndex=0
  boardName=String(data.name||'Untitled').slice(0,70)
  if(!Array.isArray(data.items))throw Error('Invalid board')
  for(const raw of data.items){const o=clean(raw);if(o){objects.set(o.id,o);zIndex=Math.max(zIndex,o.z)}}
- hide();mode('select');fit(undefined,false);redraw()
+ for(const o of all())if(!o.parent&&!data.pages)nest(o);hide();mode('select');fit(undefined,false);redraw()
 }
-function snapshot(){return {id:boardId,name:boardName,items:all(),time:Date.now()}}
+function snapshot(){return {id:boardId,name:boardName,items:[...objects.values()],pages,page,time:Date.now()}}
 let lastWrite=0,loaded=false
 function save(){
  if(!loaded||!db||switching)return
@@ -315,13 +315,10 @@ function pdf(canvas){
  s+='xref\n0 6\n0000000000 65535 f \n'+offsets.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF'
  return new Blob([Uint8Array.from(s,c=>c.charCodeAt(0))],{type:'application/pdf'})
 }
-async function exportBoard(format,list=all().filter(o=>!o.hidden)){
+async function exportBoard(format,list=all().filter(visibleItem)){
  if(format==='Project JSON')return download(new Blob([JSON.stringify(snapshot())],{type:'application/json'}),'json')
  const areas=list.map(o=>{
-  if(['arrow','line'].includes(o.type)){
-   const a=endpoint(o,false),b=endpoint(o,true)
-   return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(b.x-a.x),h:Math.abs(b.y-a.y)}
-  }
+  if(lineObject(o))return envelope(o)
   const rad=o.angle*Math.PI/180,cos=Math.abs(Math.cos(rad)),sin=Math.abs(Math.sin(rad))
   const w=o.w*cos+o.h*sin,h=o.h*cos+o.w*sin
   return {x:o.x+(o.w-w)/2,y:o.y+(o.h-h)/2,w,h}
@@ -379,4 +376,3 @@ function findOnBoard(){
  input.onkeydown=e=>{if(e.key==='Enter')section.querySelector('button')?.click();if(e.key==='Escape')hide()}
  input.oninput();input.focus()
 }
-
