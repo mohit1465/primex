@@ -1,6 +1,6 @@
 'use strict'
 const voter=localStorage.canvasVoter||(localStorage.canvasVoter=uid())
-const section=$('section')
+let section=$('aside section')
 function hide(){panel='';side.hidden=true}
 function row(label,sym,fn,danger=false){
  const b=button(label,sym,fn),s=document.createElement('span');s.textContent=label;b.append(s)
@@ -19,7 +19,7 @@ function patch(values,shared=false){
 }
 function field(parent,label,k){
  const el=document.createElement('label'),input=document.createElement('input'),o=selection()[0]
- el.textContent=label;input.type=k==='fill'||k==='stroke'?'color':'number';input.value=input.type==='color'?o[k]:Math.round(o[k]*(k==='opacity'?100:1))
+ el.textContent=label;input.dataset.key=k;input.type=k==='fill'||k==='stroke'?'color':'number';input.value=input.type==='color'?o[k]:Math.round(o[k]*(k==='opacity'?100:1))
  input.onchange=()=>{
   let v=input.type==='color'?input.value:Number(input.value)
   if(k==='opacity')v=clamp(v/100,0,1)
@@ -66,8 +66,36 @@ function contextual(){
  add('Delete','trash-2',remove)
 }
 function layerName(o){return o.label||o.text||o.type[0].toUpperCase()+o.type.slice(1)}
+function properties(os,o,name){
+  if(!o){hide();return}
+  const fields=document.createElement('div');fields.className='fields';section.append(fields)
+  for(const [label,k] of [['X','x'],['Y','y'],['Width','w'],['Height','h'],['Rotation','angle'],['Opacity %','opacity'],['Fill','fill'],['Stroke','stroke'],['Line width','weight'],['Corner radius','radius'],['Text size','size']])field(fields,label,k)
+  row('Bold text','type',()=>patch({bold:!o.bold},true))
+  row('Rename layer','pencil',()=>ask('Layer name',o.label||'',label=>patch({label})))
+  row('Bring to front','chevron-up',()=>patch({z:++zIndex}))
+  row('Send to back','chevron-down',()=>patch({z:Math.min(...all().map(a=>a.z))-1}))
+  row('Lock','lock',()=>{patch({locked:true});hide()})
+  row('Zoom to selection','maximize',()=>{fit(os);hide()})
+  row('Hide layer','circle-dot',()=>{patch({hidden:true});select([]);hide()})
+  if(os.length>1||o.group)row(o.group?'Ungroup':'Group','layers',()=>{patch({group:o.group?'':uid()});show(name)})
+  if(os.length>2)for(const [k,size] of [['x','w'],['y','h']])row('Distribute '+(k==='x'?'horizontally':'vertically'),'sliders-horizontal',()=>edit(()=>{
+   const list=editable().sort((a,b)=>a[k]-b[k])
+   if(list.length<3)return
+   const gap=(bounds(list)[size]-list.reduce((n,a)=>n+a[size],0))/(list.length-1)
+   let start=list[0][k]
+   for(const a of list){a[k]=start;start+=a[size]+gap}
+  }))
+  if(os.length>1){
+   for(const [label,k,size,factor] of [['Align left','x','w',0],['Center horizontally','x','w',.5],['Align top','y','h',0],['Center vertically','y','h',.5]])row(label,'sliders-horizontal',()=>edit(()=>{
+    const b=bounds(os);for(const a of editable())a[k]=b[k]+(b[size]-a[size])*factor
+   }))
+  }
+  row(o.component?'Detach component':'Create component','diamond',()=>{patch({component:o.component?'':uid()});show(name)})
+}
 function show(name){
- panel=name;side.hidden=false;section.replaceChildren()
+ if(wide.matches&&name==='properties'){hide();togglePanel(false,true);return}
+ if(wide.matches&&name==='layers'){hide();togglePanel(true,true);return}
+ panel=name;side.classList.toggle('layerSheet',name==='layers');side.hidden=false;section.replaceChildren()
  $('aside h2').textContent=({menu:'Board',templates:'Templates',layers:'Layers',properties:'Properties',shapes:'Shapes',comments:'Comments',color:'Color',more:'Tools',export:'Export',boards:'My boards',timer:'Focus timer',share:'Collaborate',help:'Shortcuts',components:'Components'})[name]
  const os=selection(),o=os[0]
  if(name==='menu'){
@@ -115,30 +143,7 @@ function show(name){
    }
   }
  }else if(name==='properties'){
-  if(!o){hide();return}
-  const fields=document.createElement('div');fields.className='fields';section.append(fields)
-  for(const [label,k] of [['X','x'],['Y','y'],['Width','w'],['Height','h'],['Rotation','angle'],['Opacity %','opacity'],['Fill','fill'],['Stroke','stroke'],['Line width','weight'],['Corner radius','radius'],['Text size','size']])field(fields,label,k)
-  row('Bold text','type',()=>patch({bold:!o.bold},true))
-  row('Rename layer','pencil',()=>ask('Layer name',o.label||'',label=>patch({label})))
-  row('Bring to front','chevron-up',()=>patch({z:++zIndex}))
-  row('Send to back','chevron-down',()=>patch({z:Math.min(...all().map(a=>a.z))-1}))
-  row('Lock','lock',()=>{patch({locked:true});hide()})
-  row('Zoom to selection','maximize',()=>{fit(os);hide()})
-  row('Hide layer','circle-dot',()=>{patch({hidden:true});select([]);hide()})
-  if(os.length>1||o.group)row(o.group?'Ungroup':'Group','layers',()=>{patch({group:o.group?'':uid()});show(name)})
-  if(os.length>2)for(const [k,size] of [['x','w'],['y','h']])row('Distribute '+(k==='x'?'horizontally':'vertically'),'sliders-horizontal',()=>edit(()=>{
-   const list=editable().sort((a,b)=>a[k]-b[k])
-   if(list.length<3)return
-   const gap=(bounds(list)[size]-list.reduce((n,a)=>n+a[size],0))/(list.length-1)
-   let start=list[0][k]
-   for(const a of list){a[k]=start;start+=a[size]+gap}
-  }))
-  if(os.length>1){
-   for(const [label,k,size,factor] of [['Align left','x','w',0],['Center horizontally','x','w',.5],['Align top','y','h',0],['Center vertically','y','h',.5]])row(label,'sliders-horizontal',()=>edit(()=>{
-    const b=bounds(os);for(const a of editable())a[k]=b[k]+(b[size]-a[size])*factor
-   }))
-  }
-  row(o.component?'Detach component':'Create component','diamond',()=>{patch({component:o.component?'':uid()});show(name)})
+  properties(os,o,name)
  }else if(name==='color'){
   const el=document.createElement('div');el.className='colors';section.append(el);colors(el)
   if(o){field(section,'Fill','fill');field(section,'Stroke','stroke')}
@@ -169,7 +174,7 @@ function show(name){
   if(o)row('Selection as PNG','download',()=>exportBoard('PNG',os))
  }else if(name==='share')sharing()
  else if(name==='help'){
-  for(const s of ['Space + drag to pan · Wheel to zoom','Shift + click or Shift + drag to select','Double-click to edit text','V select · H pan · N note · T text','R rectangle · O ellipse · P pen','A connector · E eraser · F frame','Ctrl / ⌘ + D duplicate · G group','Ctrl / ⌘ + Z undo · Shift + Z redo','Alt to bypass snapping · 1 fit board','Arrow keys to nudge · Shift for 10 px','Esc to close or stop presenting'])info(s)
+  for(const s of ['Space + drag to pan · Wheel to zoom','Drag to select · Shift adds to selection','Shift rotates in 15° steps · Alt resizes from center','Double-click to edit text','V select · H pan · N note · T text','R rectangle · O ellipse · P pen','A connector · E eraser · F frame','Ctrl / ⌘ + D duplicate · G group','Ctrl / ⌘ + Z undo · Shift + Z redo','Alt to bypass snapping · 1 fit board','Arrow keys to nudge · Shift for 10 px','Esc to close or stop presenting'])info(s)
  }
 }
 function template(label){
@@ -222,7 +227,7 @@ function present(){
 }
 function go(n){slide=clamp(slide+n,0,frames.length-1);fit([frames[slide]]);$('#slides span').textContent=(slide+1)+' / '+frames.length}
 const actions={present,prev:()=>go(-1),next:()=>go(1),exit:()=>{slide=-1;document.body.classList.remove('presenting');$('#slides').hidden=true;fit()},undo:()=>rewind(true),redo:()=>rewind(false),in:()=>zoom(view.z*1.25),out:()=>zoom(view.z/1.25),fit:()=>fit(),meet:()=>window.open('meet.html#'+(ready?room.slice(9):uid()).replaceAll('-','').slice(0,16),'_blank','noopener'),mic:()=>voice()}
-for(const el of $$('[data-act]'))el.onclick=()=>{const id=el.dataset.act;if(actions[id])actions[id]();else if(panel===id)hide();else show(id)}
+for(const el of $$('[data-act]'))el.onclick=()=>{const id=el.dataset.act;if(id==='layers'&&wide.matches){hide();togglePanel(true)}else if(actions[id])actions[id]();else if(panel===id)hide();else show(id)}
 $('#projectMenu').onclick=()=>panel==='menu'?hide():show('menu')
 $('#close').onclick=hide
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('aside,dialog,#projectMenu,[data-act]'))hide()})
@@ -235,7 +240,7 @@ document.addEventListener('keydown',e=>{
   if(fn){e.preventDefault();fn()}return
  }
  if(k===' '){space=true;e.preventDefault()}
- if(k==='escape'){hide();mode('select');select([])}
+ if(k==='escape'){abortGesture();hide();mode('select');select([])}
  if(k==='1')fit()
  if(k==='delete'||k==='backspace')remove()
  if(k==='enter')editText(selection()[0])
@@ -357,7 +362,7 @@ document.addEventListener('paste',e=>{if(e.clipboardData.files.length)imageFile(
 
 
 function findOnBoard(){
- show('layers');panel='find';$('aside h2').textContent='Find on board'
+ show('comments');panel='find';$('aside h2').textContent='Find on board'
  section.replaceChildren()
  const input=document.createElement('input')
  input.placeholder='Search text and layer names'

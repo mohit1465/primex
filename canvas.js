@@ -113,17 +113,9 @@ function lineBox(o,a,b){
 function lettering(o){
  const {w,h,text,size,type}=o,frame=type==='frame',plain=type==='text'
  if(!text)return ''
- const lines=[],limit=Math.max(2,Math.floor((w-16)/size*1.85))
- for(const part of text.split('\n')){
-  let line=''
-  for(const word of part.split(' ')){
-   if(line&&line.length+word.length+1>limit){lines.push(line);line=''}
-   line+=(line?' ':'')+word
-  }
-  lines.push(line)
- }
+ const lines=wrapped(o)
  const fill=plain?o.fill:frame?o.stroke:parseInt(o.fill.slice(1,3),16)*.3+parseInt(o.fill.slice(3,5),16)*.59+parseInt(o.fill.slice(5),16)*.11<135?'#ffffff':ink
- return '<text font-family="Inter, Arial, sans-serif" font-size="'+size+'" font-weight="'+(o.bold?700:500)+'" fill="'+fill+'" text-anchor="'+(plain||frame?'start':'middle')+'">'+lines.map((l,i)=>'<tspan x="'+(plain?0:frame?12:w/2)+'" y="'+(frame?size+8:plain?size+i*size*1.24:h/2+size*.34+(i-(lines.length-1)/2)*size*1.24)+'">'+esc(l)+'</tspan>').join('')+'</text>'
+ return '<text '+(typing?.id===o.id?'visibility="hidden" ':'')+'font-family="Inter, Arial, sans-serif" font-size="'+size+'" font-weight="'+(o.bold?700:500)+'" fill="'+fill+'" text-anchor="'+(plain||frame?'start':'middle')+'">'+lines.map((l,i)=>'<tspan x="'+(plain?0:frame?12:w/2)+'" y="'+(frame?size+8:plain?size+i*size*1.24:h/2+size*.34+(i-(lines.length-1)/2)*size*1.24)+'">'+esc(l)+'</tspan>').join('')+'</text>'
 }
 function draw(o,exporting=false){
  const {type:t,w,h,x,y,fill,stroke,weight}=o
@@ -169,8 +161,9 @@ function moveView(v){
  animation=requestAnimationFrame(tick)
 }
 function fit(list=all().filter(o=>!o.hidden),smooth=true){
- const r=bounds(list),p=center(r),z=clamp(Math.min((innerWidth-(innerWidth<680?36:190))/r.w,Math.max(80,innerHeight-230)/r.h),.03,2)
- const v={x:innerWidth/2-p.x*z,y:innerHeight/2-p.y*z,z}
+ const left=layers.hidden?0:245,right=inspector.hidden?0:285
+ const r=bounds(list.map(envelope)),p=center(r),z=clamp(Math.min((innerWidth-left-right-(innerWidth<680?36:110))/r.w,Math.max(80,innerHeight-230)/r.h),.03,2)
+ const v={x:(innerWidth+left-right)/2-p.x*z,y:innerHeight/2-p.y*z,z}
  if(smooth)moveView(v);else setView(v)
 }
 function zoom(z,x=innerWidth/2,y=innerHeight/2,smooth=true){
@@ -182,23 +175,21 @@ function paint(){
  let out=all().filter(o=>!o.hidden).map(o=>draw(ghosts.get(o.id)?.o||o)).join('')
  for(const {o} of ghosts.values())if(!objects.has(o.id))out+=draw(o)
  const z=view.z
- function box(r,handles){
-  const {x,y,w,h}=r
-  let s='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="none" stroke="#659cff" stroke-width="'+1.8/z+'" pointer-events="none"/>'
-  if(handles)for(let i=0;i<4;i++)s+='<rect data-handle="'+i+'" x="'+(x+(i%2?w:0)-6/z)+'" y="'+(y+(i>1?h:0)-6/z)+'" width="'+12/z+'" height="'+12/z+'" fill="white" stroke="#427efa" rx="'+3/z+'" stroke-width="'+2/z+'" style="cursor:nwse-resize"/>'
-  return s
+ function box({x,y,w,h}){
+  return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#669eff22" stroke="#619cff" stroke-width="'+1.25/z+'" pointer-events="none"/>'
  }
- if(selected.size&&selection().length)out+=box(bounds(selection()),editable().length&&tool==='select')
+ if(selected.size&&selection().length)out+=handles()
  if(drag?.mode==='marquee')out+=box(drag.r,false)
  for(const user of peers.values()){
   const p=user.p
   if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))out+='<g pointer-events="none" transform="translate('+p.x+' '+p.y+') scale('+1/z+')"><path d="M0 0L6 21 11 12 21 8Z" fill="'+user.color+'" stroke="#111"/><rect x="12" y="14" rx="9" width="'+(16+user.name.length*8)+'" height="25" fill="'+user.color+'"/><text x="20" y="31" font-size="13" fill="#121310">'+esc(user.name)+'</text></g>'
  }
  world.innerHTML=out
+ if(typing)positionText()
 }
 function redraw(){
  paint();$('#title').textContent=boardName;$('#history button').disabled=!undo.length;$('#history button:last-child').disabled=!redo.length
- contextual()
+ contextual();refreshPanels()
  if(['layers','comments'].includes(panel))show(panel)
 }
 function mode(name){
@@ -223,32 +214,30 @@ function targetAt(e){
  const id=e.target.closest('[data-id]')?.dataset.id
  return objects.get(id)
 }
-function editText(o){
- if(!o||o.locked||['pen','line','arrow','image'].includes(o.type))return
- ask(o.type==='comment'?'Comment':'Edit text',o.text,text=>edit(()=>{o.text=text;if(o.type==='text'){o.w=Math.max(o.w,Math.min(1000,Math.max(...text.split('\n').map(l=>l.length))*o.size*.57));o.h=Math.max(o.h,text.split('\n').length*o.size*1.25)}}))
-}
 const touches=new Map()
 let pinch=null,lastPreview=0,lastTap=null
 const distance=()=>{const [a,b]=[...touches.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}}
 stage.onpointerdown=e=>{
- if(slide>=0)return
+ if(slide>=0||e.button===2)return
+ if(e.pointerType==='touch')e.preventDefault()
  hide();cancelAnimationFrame(animation)
  stage.setPointerCapture(e.pointerId)
  touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
  if(touches.size>1){
+  $('#measure').hidden=true
   if(before){objects.clear();for(const [id,o] of before)objects.set(id,o);before=null;selected.clear()}
   if(drag?.o&&!objects.has(drag.o.id))broadcastChanges([[drag.o.id,null]]);else if(drag)previewObjects(selection());drag=null;pinch=distance();pinch.pos=pos(pinch.x,pinch.y);pinch.z=view.z;redraw();return
  }
  const p=pos(e.clientX,e.clientY),o=targetAt(e),handle=e.target.dataset.handle
  drag={p,x:e.clientX,y:e.clientY,v:view}
- if(space||e.button===1||tool==='pan'||(tool==='select'&&!o&&handle==null&&!e.shiftKey)){
-  drag.mode='pan';if(tool==='select'&&!space&&!o)select([]);return
+ if(space||e.button===1||tool==='pan'){
+  drag.mode='pan';stage.style.cursor='grabbing';return
  }
  if(tool==='select'){
   if(handle!=null){
-   begin();Object.assign(drag,{mode:'resize',handle:+handle,r:bounds(selection())});return
+   begin();Object.assign(drag,{mode:+handle===8?'rotate':'resize',handle:+handle,r:outline()});return
   }
-  if(!o){drag.mode='marquee';drag.r={...p,w:0,h:0};return}
+  if(!o||(o.type==='frame'&&p.y>o.y+o.size+20&&!selected.has(o.id)&&p.x>o.x+6&&p.x<o.x+o.w-6&&p.y<o.y+o.h-6)){drag.mode='marquee';drag.r={...p,w:0,h:0};drag.keep=e.shiftKey?selection():[];select(drag.keep);return}
   if(e.shiftKey){for(const a of groupOf(o))selected.has(a.id)?selected.delete(a.id):selected.add(a.id)}
   else if(!selected.has(o.id))select(groupOf(o))
   begin();drag.mode='move';drag.o=o;redraw();return
@@ -291,6 +280,7 @@ stage.onpointermove=e=>{
   setView({x:d.x-pinch.pos.x*z,y:d.y-pinch.pos.y*z,z});return
  }
  if(!drag)return
+ if((drag.mode==='rotate'||drag.mode==='resize')&&!selection().length)return abortGesture()
  const {mode:m,p:a,o,r}=drag
  let dx=p.x-a.x,dy=p.y-a.y
  if(m==='pan'){setView({...drag.v,x:drag.v.x+e.clientX-drag.x,y:drag.v.y+e.clientY-drag.y});return}
@@ -300,13 +290,8 @@ stage.onpointermove=e=>{
  if(m==='move'){
   if(!e.altKey)[dx,dy]=magnetic(before.get(o.id),dx,dy)
   for(const f of editable()){const orig=before.get(f.id);if(orig){f.x=orig.x+dx;f.y=orig.y+dy}}
- }else if(m==='resize'){
-  const left=drag.handle%2===0,top=drag.handle<2
-  const w=Math.max(5,r.w+(left?-dx:dx)),h=e.shiftKey?r.h*w/r.w:Math.max(5,r.h+(top?-dy:dy))
-  for(const f of editable()){
-   const s=before.get(f.id)
-   f.x=r.x+(left?r.w-w:0)+(s.x-r.x)*w/r.w;f.y=r.y+(top?r.h-h:0)+(s.y-r.y)*h/r.h;f.w=s.w*w/r.w;f.h=s.h*h/r.h
-  }
+ }else if(m==='resize'||m==='rotate'){
+  transformSelection(p,e)
  }else if(m==='marquee')drag.r=box
  else if(m==='eraser'){const f=targetAt({target:document.elementFromPoint(e.clientX,e.clientY)||stage});if(f&&!f.locked){objects.delete(f.id);selected.delete(f.id)}}
  else if(m==='pen'){
@@ -318,16 +303,16 @@ stage.onpointermove=e=>{
  }else if(m!=='comment')Object.assign(o,box)
  paint()
  if(before&&performance.now()-lastPreview>85){
-  lastPreview=performance.now();previewObjects(m==='move'||m==='resize'?editable():m==='eraser'?[]:[o])
+  lastPreview=performance.now();previewObjects(m==='move'||m==='resize'||m==='rotate'?editable():m==='eraser'?[]:[o])
  }
 }
 stage.onpointerup=e=>{
  touches.delete(e.pointerId)
  if(touches.size<2)pinch=null
  if(!drag)return
- const {mode:m,o,moved,r}=drag;drag=null
- if(m==='pan'){paint();return}
- if(m==='marquee'){select(all().filter(f=>inside(center(f),r)));return}
+ const {mode:m,o,moved,r,keep}=drag;drag=null;$('#measure').hidden=true
+ if(m==='pan'){stage.style.cursor=tool==='pan'?'grab':'default';paint();return}
+ if(m==='marquee'){select(keep.concat(moved?all().filter(f=>{const b=envelope(f);return !f.hidden&&!f.locked&&(f.type!=='frame'||(inside(b,r)&&inside({x:b.x+b.w,y:b.y+b.h},r)))&&b.x<r.x+r.w&&b.y<r.y+r.h&&b.x+b.w>r.x&&b.y+b.h>r.y}):[]));return}
  if(o&&m!=='move'){
   if(!moved){
    if(m==='note')Object.assign(o,{w:186,h:172})
@@ -346,12 +331,22 @@ stage.onpointerup=e=>{
   else lastTap={id:o.id,t:performance.now()}
  }else lastTap=null
 }
-stage.onpointercancel=stage.onpointerup
+stage.onpointercancel=e=>{
+ touches.delete(e.pointerId);pinch=null;abortGesture()
+}
+function abortGesture(){
+ if(!drag)return
+ if(before){
+  objects.clear()
+  for(const [id,o] of before)objects.set(id,o)
+  before=null
+ }
+ drag=null;$('#measure').hidden=true;redraw()
+}
 
 stage.oncontextmenu=e=>{e.preventDefault();const o=targetAt(e);if(o)select([o]);show(o?'properties':'more')}
 stage.addEventListener('wheel',e=>{
- e.preventDefault();cancelAnimationFrame(animation)
+ e.preventDefault();if(typing)return;cancelAnimationFrame(animation)
  if(e.shiftKey){setView({...view,x:view.x-e.deltaY,y:view.y-e.deltaX});return}
  zoom(view.z*Math.exp(-e.deltaY*.0017),e.clientX,e.clientY,false);paint()
 },{passive:false})
-
