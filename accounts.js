@@ -1,8 +1,8 @@
 const github=(()=>{
  let token='',user='',repository='',branchName=''
  const encode=s=>s.split('/').map(encodeURIComponent).join('/')
- async function request(path,body,auth=token){
-  const res=await fetch('https://api.github.com'+path,{method:body?'PUT':'GET',redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+auth,Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined})
+ async function request(path,body,auth=token,method=body?"PUT":"GET"){
+  const res=await fetch('https://api.github.com'+path,{method,redirect:'error',cache:'no-store',headers:{Authorization:'Bearer '+auth,Accept:'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined})
   const value=await res.json()
   if(!res.ok)throw Object.assign(Error('GitHub '+res.status+' · '+value.message),{status:res.status})
   return value
@@ -20,7 +20,7 @@ const github=(()=>{
   try{
    const profile=await request('/user',null,candidate)
    if(!login.open)return
-   token=candidate;user=profile.login;login.close();await repositories()
+   token=candidate;user=profile.login;login.close();$('#github').setAttribute('aria-pressed','true');await repositories()
   }catch(err){alert(err.message)}
  }
  async function repositories(page=1){
@@ -64,13 +64,123 @@ const github=(()=>{
   }
   choose(repository+'/'+dir,actions)
  }
+ async function review(){
+  const auth=token,repo=repository,ref=branchName,api=base(),who=user
+  const call=(path,body,method)=>{
+   if(auth!==token||repository!==repo||branchName!==ref)throw Error('GitHub selection changed. Review again.')
+   return request(api+path,body,auth,method)
+  }
+  const head=await call('/commits/'+encodeURIComponent(ref))
+  const tree=await call('/git/trees/'+head.commit.tree.sha+'?recursive=1')
+  if(tree.truncated)throw Error('Repository is too large for full review. Use Commit active file.')
+  const entries=new Map(tree.tree.map(item=>[item.path,item]))
+  const changes=[]
+  for(const {name:path,body} of model.files){
+   const old=entries.get(path)
+   if(old&&!['100644','100755'].includes(old.mode))continue
+   if(old&&(await git.hashBlob({object:Buffer.from(body)})).oid===old.sha)continue
+   changes.push({path,body,old})
+  }
+  const box=document.createElement('dialog')
+  box.id='review'
+  box.innerHTML='<form><div class="reviewTop"><h2>Review changes</h2><button type="button" aria-label="Close">'+icon('x')+'</button></div><p class="target"></p><p class="summary"></p><div class="changes"></div><input required maxlength="180" placeholder="Commit message" aria-label="Commit message"><p role="status"></p><button class="primary" disabled>Commit selection</button></form>'
+  document.body.append(box)
+  const find=s=>box.querySelector(s),send=find('.primary'),message=find('input'),status=find('[role=status]')
+  find('.target').textContent='@'+who+'  ·  '+repo+'  /  '+ref
+  find('.summary').textContent=changes.length?changes.length+' changed · Select files to publish. Missing files won’t be deleted.':'No new or modified files.'
+  const selected=new Set()
+  let busy=false
+  function update(){
+   send.textContent='Commit '+selected.size+(selected.size===1?' file':' files')
+   send.disabled=!selected.size||!message.value.trim()||busy
+  }
+  for(const item of changes){
+   const row=document.createElement('div'),label=document.createElement('label'),check=document.createElement('input'),btn=document.createElement('button')
+   check.type='checkbox'
+   check.onchange=()=>{if(check.checked)selected.add(item);else selected.delete(item);update()}
+   label.append(check,item.path)
+   btn.type='button';btn.textContent=item.old?'Diff':'New'
+   btn.title='Review '+item.path
+   btn.onclick=guard(async()=>{
+    const original=item.old?await call('/git/blobs/'+item.old.sha):null
+    if(original&&original.encoding!=='base64')throw Error('Cannot display this blob.')
+    const text=original?new TextDecoder('utf-8',{fatal:true}).decode(Buffer.from(original.content,'base64')):''
+    const view=document.createElement('dialog')
+    view.className='reviewDiff'
+    view.innerHTML='<div class="reviewTop"><strong></strong><button aria-label="Close diff">'+icon('x')+'</button></div><div class="compareArea"></div>'
+    view.querySelector('strong').textContent=item.path+' · GitHub → Workspace'
+    document.body.append(view);view.showModal()
+    const diff=M.createDiffEditor(view.querySelector('.compareArea'),{automaticLayout:true,readOnly:true,renderSideBySide:innerWidth>700})
+    const left=M.createModel(text),right=M.createModel(item.body)
+    diff.setModel({original:left,modified:right})
+    view.querySelector('button').onclick=()=>view.close()
+    view.onclose=()=>{diff.dispose();left.dispose();right.dispose();view.remove()}
+   })
+   row.append(label,btn);find('.changes').append(row)
+  }
+  message.oninput=update
+  find('.reviewTop button').onclick=()=>{if(!busy)box.close()}
+  box.oncancel=e=>{if(busy)e.preventDefault()}
+  box.onclose=()=>box.remove()
+  find('form').onsubmit=async e=>{
+   e.preventDefault()
+   if(busy||send.disabled)return
+   const files=[...selected],title=message.value.trim()
+   if(!confirm('Commit to '+repo+' · '+ref+' as @'+who+'?\n'+files.map(f=>f.path).join('\n')+'\nCheck for private information before publishing.'))return
+   busy=true;update()
+   for(const el of box.querySelectorAll('input'))el.disabled=true
+   status.textContent='Checking branch…'
+   try{
+    const latest=await call('/git/ref/heads/'+encode(ref))
+    if(latest.object.sha!==head.sha)throw Error('Branch changed. Close and review again.')
+    const updates=files.map(({path,body,old})=>{
+     validatePath(path)
+     if(file(path)?.body!==body)throw Error(path+' changed. Close and review again.')
+     return {path,content:body,type:'blob',mode:old?.mode||'100644'}
+    })
+    status.textContent='Creating commit…'
+    const next=await call('/git/trees',{base_tree:head.commit.tree.sha,tree:updates},'POST')
+    const created=await call('/git/commits',{message:title,tree:next.sha,parents:[head.sha]},'POST')
+    await call('/git/refs/heads/'+encode(ref),{sha:created.sha,force:false},'PATCH')
+    box.close()
+    alert('Committed '+created.sha.slice(0,7)+' to '+repo+' · '+ref)
+   }catch(err){
+    status.textContent=err.message+' Check GitHub before retrying.'
+   }finally{busy=false}
+  }
+  box.showModal()
+ }
+ async function history(){
+  const path=current()?.name
+  if(!path)return
+  const list=await request(base()+'/commits?sha='+encodeURIComponent(branchName)+'&path='+encodeURIComponent(path)+'&per_page=25')
+  if(!list.length)throw Error('No commits found for '+path)
+  choose('Compare '+path+' with…',Object.fromEntries(list.map(c=>[c.sha.slice(0,7)+' · '+c.commit.message.split('\n')[0],guard(async()=>{
+   const data=await request(base()+'/contents/'+encode(path)+'?ref='+c.sha)
+   if(data.encoding!=='base64')throw Error('File too large for comparison.')
+   openFile(path)
+   await compare(new TextDecoder().decode(Buffer.from(data.content,'base64')))
+  })])))
+ }
+ async function createBranch(){
+  const ref=prompt('New branch in '+repository+' from '+branchName)?.trim()
+  if(!ref)return
+  const api=base(),auth=token,from=branchName
+  const head=await request(api+'/git/ref/heads/'+encode(from))
+  if(token!==auth||base()!==api||from!==branchName||!confirm('Create '+ref+' in '+repository+' from '+from+'?'))return
+  await request(api+'/git/refs',{ref:'refs/heads/'+ref,sha:head.object.sha},auth,'POST')
+  if(token===auth&&base()===api){branchName=ref;accountMenu()}
+ }
+
+
  async function commit(){
-  const f=current(),body=f.body
+  const f=current(),body=f.body,api=base(),from=branchName,account=token
   const path=prompt('Path in '+repository+' · '+branchName,f.name)
   if(!path)return
   validatePath(path)
   let previous
   try{previous=await read(path)}catch(e){if(e.status!==404)throw e}
+  if(account!==token||api!==base()||branchName!==from)throw Error('GitHub selection changed. Try again.')
   if(previous&&previous.type!=='file')throw Error('Choose a regular file.')
   const message=prompt('Commit message','Update '+path)?.trim()
   if(!message||!confirm('@'+user+' · '+repository+' · '+branchName+'\n'+(previous?'Replace ':'Create ')+path+' with '+f.name+'?\nOnly this file will be committed. Check for private information first.'))return
@@ -83,11 +193,14 @@ const github=(()=>{
   else{
    actions['Choose repository · @'+user]=guard(()=>repositories())
    if(repository){
+    actions['Review & commit files · '+repository+' / '+branchName]=guard(review)
+    if(current())actions['Compare file with GitHub history']=guard(history)
+    actions['Create branch']=guard(createBranch)
     actions['Change branch · '+branchName]=guard(()=>branches())
     actions['Import file from '+repository]=guard(()=>browse())
     if(current())actions['Commit active file to '+repository+' · '+branchName]=guard(commit)
    }
-   actions['Disconnect @'+user]=()=>{token=user=repository=branchName=''}
+   actions['Disconnect @'+user]=()=>{token=user=repository=branchName='';$('#github').removeAttribute('aria-pressed')}
   }
   if(!project)actions['Browser Git · Local history']=guard(sourceControl)
   choose('Source control',actions)
@@ -154,4 +267,50 @@ for(const [name,apply] of Object.entries(addons))apply(extensionSettings[name]??
 $('#extensions').onclick=extensions
 extraCommands.Extensions=extensions
 
+
+
+$('#github').onclick=accountMenu
+function searchWorkspace(){
+ choose('Find text across files',{})
+ let timer
+ query.oninput=()=>{
+  clearTimeout(timer)
+  items.replaceChildren()
+  const term=query.value.toLowerCase()
+  if(!term)return
+  timer=setTimeout(()=>{
+   if(!menu.open||query.placeholder!=='Find text across files')return
+   for(const f of model.files){
+    const lines=f.body.split(/\r?\n/)
+    for(let i=0;i<lines.length;i++){
+     const line=lines[i],pos=line.toLowerCase().indexOf(term)
+     if(pos<0)continue
+     const b=document.createElement('button')
+     b.textContent=f.name+' · '+(i+1)+'   '+line.slice(Math.max(0,pos-18),pos+55).trim()
+     b.onclick=()=>{
+      menu.close();openFile(f.name)
+      document.body.classList.remove('drawer')
+      $('#desk').classList.remove('expanded')
+      editor.setSelection(new monaco.Range(i+1,pos+1,i+1,pos+1+term.length))
+      editor.revealLineInCenter(i+1);editor.focus()
+     }
+     items.append(b)
+     if(items.childElementCount>=150)return
+    }
+   }
+   if(!items.childElementCount)items.textContent='No matches'
+  },140)
+ }
+}
+extraCommands['Find across files · Ctrl Shift F']=searchWorkspace
+extraCommands['Compare current file with saved disk version']=()=>{
+ if(!project?.handle||!current())return alert('Open a laptop folder and choose a file first.')
+ compare(baseline.get(model.active)??'')
+}
+extraCommands['Copy file path']=guard(async()=>{if(current())await navigator.clipboard.writeText(model.active)})
+extraCommands['Close other tabs']=()=>{if(current()){model.tabs=[model.active];drawFiles();persist()}}
+window.addEventListener('keydown',e=>{
+ if(!(e.metaKey||e.ctrlKey)||!e.shiftKey||document.querySelector('dialog[open]'))return
+ if(e.code==='KeyF'){e.preventDefault();e.stopImmediatePropagation();searchWorkspace()}
+},true)
 
