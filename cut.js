@@ -11,6 +11,7 @@ function btn(p,title,ico,fn,show=false){
  n.onclick=fn;return n
 }
 const row=p=>{const n=el('div',p);n.className='row';return n}
+let clip=null
 let project={ratio:'9:16',fit:'Fill',bg:'#000000',items:[]},selected,t=0,duration=0,playing=false,origin,rec,pick=false,drag,overlay=false
 const media=new Map(),undo=[],redo=[],ac=new AudioContext(),mix=ac.createMediaStreamDestination()
 const current=()=>project.items.find(a=>a.id===selected),snapshot=()=>structuredClone(project)
@@ -98,8 +99,10 @@ btn($('#actions'),'Canvas','settings',()=>{choose(null);hide();panel.classList.a
 btn($('#actions'),'Export',null,exportMenu).className='primary'
 const bar=$('#transport')
 btn(bar,'Media and layers','plus',()=>sheet(library)).classList.add('mobile')
+btn(bar,'−5 s',null,()=>seek(t-5)).classList.add('jump')
 btn(bar,'Beginning','history',()=>seek(0))
 const play=btn(bar,'Play','play',toggle)
+btn(bar,'+5 s',null,()=>seek(t+5)).classList.add('jump')
 const time=el('span',bar);time.id='time'
 btn(bar,'Split','wrap-text',()=>copy(true),true)
 btn(bar,'Inspector','sliders-horizontal',()=>sheet(panel)).classList.add('mobile')
@@ -116,9 +119,10 @@ function refresh(rebuild=true){
  }
  for(const a of project.items)if(media.has(a.id))media.get(a.id).committed=true
  timing();pick=false
- const [w,h]=project.ratio.split(':').map(Number)
- cv.width=w>h?1920:1080
- cv.height=cv.width*h/w;cv.style.setProperty('--ratio',w/h)
+ const source=media.get(project.items.find(a=>a.base&&a.type!=='audio')?.id)?.node
+ const [w,h]=project.ratio==='Original'?[source?.videoWidth||source?.naturalWidth||16,source?.videoHeight||source?.naturalHeight||9]:project.ratio.split(':').map(Number)
+ cv.width=project.ratio==="Original"?w:w>h?1920:1080
+ cv.height=Math.round(cv.width*h/w);cv.style.setProperty('--ratio',w/h)
  cv.hidden=!duration;$('#welcome').hidden=!!duration
  const list=$('#layers'),tracks=$('#tracks');list.replaceChildren();tracks.replaceChildren()
  const main=el('div',tracks);main.className='lane'
@@ -220,7 +224,12 @@ function inspect(){
  toggleField(panel,'hidden','Hide layer')
  }
  title('Canvas')
- const r=row(panel);field(r,project,'ratio','Ratio',['9:16','4:5','1:1','16:9']);field(r,project,'fit','Frame',['Fill','Fit']);field(panel,project,'bg','Background','color')
+ const r=row(panel);field(r,project,'ratio','Ratio',['9:16','4:5','1:1','16:9','4:3','21:9','Original']);field(r,project,'fit','Frame',['Fill','Fit','Blur','Stretch']);field(panel,project,'bg','Background','color')
+ if(project.fit==='Blur'){
+ project.blur??=24;project.dim??=35
+ field(panel,project,'blur','Blur radius',null,0,80)
+ field(panel,project,'dim','Dim %',null,0,100)
+ }
  const mobile=row(panel);mobile.classList.add('mobile');historyButtons(mobile);btn(mobile,'Done',null,hide)
 }
 const scratch=document.createElement('canvas'),sc=scratch.getContext('2d',{willReadFrequently:true})
@@ -275,7 +284,13 @@ function render(a){
  }else{
  w=node.videoWidth||node.width;h=node.videoHeight||node.height
  const factor=a.base&&project.fit==='Fill'?Math.max(W/w,H/h):Math.min(W/w,H/h)
+ if(a.base&&project.fit==='Blur'){
+ const f=Math.max(W/w,H/h)*1.15
+ ctx.save();ctx.filter='blur('+project.blur+'px) brightness('+(100-project.dim)+'%)'
+ ctx.drawImage(node,-w*f/2,-h*f/2,w*f,h*f);ctx.restore()
+ }
  w*=factor;h*=factor
+ if(a.base&&project.fit==='Stretch'){w=W;h=H}
  if(a.radius){ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,a.radius*Math.min(w,h)/100);ctx.clip()}
  ctx.drawImage(a.erase==='Off'||(pick&&current()===a)?node:masked(node,a),-w/2,-h/2,w,h)
  }
@@ -297,11 +312,15 @@ function draw(){
  const target=a.offset+pos
  if(!m.node.seeking&&target<m.node.duration&&Math.abs(m.node.currentTime-target)>(playing?.22:.01))m.node.currentTime=target
  m.gain.gain.value=a.muted?0:a.volume/100*Math.min(1,a.fadeIn?pos/a.fadeIn:1,a.fadeOut?(a.len-pos)/a.fadeOut:1)
+ m.node.playbackRate=clip?.speed||1
+ if(clip?.audio==='Mute')m.gain.gain.value=0
+ if(clip?.audio==='Fade')m.gain.gain.value*=Math.max(0,Math.min(1,(t-clip.start)*2,(clip.end-t)*2))
  if(playing&&m.node.paused)m.node.play().catch(()=>{})
  }
  render(a)
  }
  for(const m of media.values())if(m.gain&&!live.has(m)&&!m.node.paused)m.node.pause()
+ if(clip?.title)paintTitle(clip)
  time.textContent=stamp(t)+' / '+stamp(duration)
  $('#seek').value=t
  const needle=$('#needle')
@@ -319,16 +338,16 @@ function toggle(){
  if(!duration)return browse(false)
  ac.resume();pick=false
  if(t>=duration)t=0
- playing=true;origin=performance.now()-t*1000
+ playing=true;origin=performance.now()-t*1000/(clip?.speed||1)
  play.textContent='Ⅱ';play.title='Pause';play.setAttribute('aria-label','Pause')
  draw()
 }
 function tick(){
  if(playing){
- t=Math.min(duration,(performance.now()-origin)/1000)
+ t=Math.min(clip?.end??duration,(performance.now()-origin)/1000*(clip?.speed||1))
  draw()
- if(rec)$('#progress').value=t/duration
- if(t>=duration){pause();rec?.stop()}
+ if(rec)$('#progress').value=clip?(t-clip.start)/(clip.end-clip.start):t/duration
+ if(t>=(clip?.end??duration)){pause();rec?.stop()}
  }
  requestAnimationFrame(tick)
 }
@@ -463,6 +482,7 @@ async function wav(){
 function exportMenu(){
  if(!duration)return pxToast('Add media first')
  dialog('Export')
+ btn(modal,'Batch clips','archive',clipsMenu,true)
  el('p',modal,cv.width+' × '+cv.height+' · '+duration.toFixed(2)+' seconds. Keep this tab visible during video export.')
  for(const type of ['video/mp4','video/webm'])if(window.MediaRecorder?.isTypeSupported(type)&&cv.captureStream)btn(modal,type.slice(6).toUpperCase()+' video',null,()=>record(type)).className='primary'
  btn(modal,'WAV audio',null,wav)
@@ -483,7 +503,7 @@ async function record(type){
  rec.onstop=()=>{
  stream.getTracks().forEach(tr=>tr.stop())
  rec=null;modal.oncancel=null
- if(cancel)modal.close();else result(new Blob(chunks,{type}),type.slice(6))
+ if(cancel)modal.close();else if(!chunks.some(c=>c.size)){modal.close();pxToast('Empty recording. Try WebM.')}else result(new Blob(chunks,{type}),type.slice(6))
  }
  modal.replaceChildren();el('h2',modal,'Rendering video')
  el('progress',modal).id='progress'
