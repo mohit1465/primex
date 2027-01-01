@@ -1,5 +1,5 @@
 // One moving surface per group. Retarget from the current position on fast taps.
-for(const group of document.querySelectorAll('nav,#layouts')){
+for(const group of document.querySelectorAll('nav,#layouts,#side,#shapesBar')){
  if(group.querySelectorAll('button').length<2)continue
  const pill=document.createElement('span')
  pill.className='liquid'
@@ -8,7 +8,9 @@ for(const group of document.querySelectorAll('nav,#layouts')){
  let current,animation
  function sync(){
   const active=group.querySelector('button[aria-pressed=true],button.active')
-  if(!active||!active.offsetWidth)return
+  if(!active||!active.offsetWidth){pill.hidden=true;current=null;return}
+  pill.hidden=false
+  if(active===current&&pill.offsetWidth===active.offsetWidth&&pill.offsetHeight===active.offsetHeight&&pill.offsetLeft===active.offsetLeft&&pill.offsetTop===active.offsetTop)return
   const from=pill.getBoundingClientRect()
   animation?.cancel()
   Object.assign(pill.style,{width:active.offsetWidth+'px',height:active.offsetHeight+'px',left:active.offsetLeft+'px',top:active.offsetTop+'px'})
@@ -29,4 +31,3 @@ for(const group of document.querySelectorAll('nav,#layouts')){
  for(const child of group.querySelectorAll('button'))observer.observe(child)
  sync()
 }
-

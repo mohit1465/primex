@@ -1,4 +1,4 @@
-dialog.pxPicker{width:min(328px,94vw);padding:18px;border-radius:24px;background:var(--surface);color:var(--text);border:1px solid var(--line);overflow:auto}
+.pxPicker{position:fixed;z-index:1000;max-height:calc(100dvh - 12px);margin:0;box-shadow:0 14px 40px #0003;overscroll-behavior:contain;width:min(328px,94vw);padding:18px;border-radius:24px;background:var(--surface);color:var(--text);border:1px solid var(--line);overflow:auto}
 .pxPicker :is(.pxHeading,.pxModes,.pxLine,.pxStops,.pxRecent,label){display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 0 12px}
 .pxPicker label{font-size:12px;color:var(--muted)}
 .pxPicker button{padding:0 10px;min-width:30px;height:34px;width:auto;border:none;color:var(--text);background:var(--raised);font-size:13px;border-radius:22px}
@@ -15,3 +15,23 @@ dialog.pxPicker{width:min(328px,94vw);padding:18px;border-radius:24px;background
 .pxPicker .pxRecent{gap:4px}
 .pxPicker .pxRecent button{min-width:0;flex:1;height:auto;aspect-ratio:1;padding:0;border:1px solid var(--line)}
 button.pxInk:before{content:'';display:block;width:23px;height:23px;border-radius:50%;background:var(--inkColor);border:2px solid #ffffff85}
+
+.pxPicker .pxHeading{cursor:move;touch-action:none;user-select:none}
+.pxHeading strong{margin-right:auto}
+.pxHeading button:last-child{font-size:19px}
+.pxPicker .pxRamp{position:relative;height:26px;margin:6px 10px 14px;border-radius:8px;cursor:copy;touch-action:none}
+.pxPicker .pxRamp button{position:absolute;top:50%;transform:translate(-50%,-50%);width:19px;height:19px;min-width:0;min-height:0;padding:0;border:2px solid #fff;box-shadow:0 1px 4px #0008;touch-action:none;cursor:ew-resize}
+.pxPicker .pxRamp button[aria-pressed=true]{outline:2px solid #191b19;outline-offset:-4px;box-shadow:0 0 0 2px var(--text)}
+.pxPicker .pxModes:empty{display:none}
+.pxPicker .pxModes button{min-height:34px}
+.pxPicker input,.pxPicker .pxLine input[type=number]{min-width:0}
+.pxPicker .pxLine input[type=number]{width:68px}
+.pxPicker [hidden]{display:none!important}
+.pxPicker .pxGradient button:disabled{opacity:.35}
+.pxPicker .pxLine input{background:var(--raised);color:var(--text);border-radius:10px;border:1px solid var(--line)}
+@media(max-height:740px){.pxPicker .pxSat{height:110px}.pxPicker{padding:12px}}
+
+
+.pxPicker.compactPicker{height:min(52dvh,450px);width:min(96vw,350px);padding:0 14px 14px}
+.pxPicker.compactPicker .pxHeading{position:sticky;top:0;z-index:2;background:var(--surface);padding:8px 0;margin-bottom:4px}
+.pxPicker.compactPicker .pxSat{height:95px}

@@ -194,15 +194,88 @@ function togglePanel(left,force){
  localStorage[key]=force||localStorage[key]==='off'?'on':'off'
  panelLayout();refreshPanels()
 }
+let layerAnchor=null
+const foldedLayers=new Set()
+function layerEntries(term){
+ const list=all().reverse(),entries=[],seen=new Set()
+ const parents=new Map()
+ for(const item of list){
+  const parent=objects.get(item.parent)
+  const id=parent?.type==='frame'&&currentPage(parent)?parent.id:null
+  if(!parents.has(id))parents.set(id,[])
+  parents.get(id).push(item)
+ }
+ function visit(items,level){
+  const groups=new Map()
+  for(const o of items)if(o.group){
+   if(!groups.has(o.group))groups.set(o.group,[])
+   groups.get(o.group).push(o)
+  }
+  for(const o of items){
+   if(seen.has(o))continue
+   const key=o.parent+'|'+o.group
+   const members=groups.get(o.group)||[o]
+   const grouped=members.length>1
+   if(grouped&&!term)entries.push({key,members,level})
+   for(const item of members){
+    seen.add(item)
+    if(!term&&grouped&&foldedLayers.has(key))continue
+    const depth=level+Number(grouped)
+    const children=parents.get(item.id)
+    if(!term||(layerName(item)+' '+item.text).toLowerCase().includes(term))entries.push({o:item,level:term?0:depth,children})
+    if(children&&(!foldedLayers.has(item.id)||term))visit(children,depth+1)
+   }
+  }
+ }
+ visit(parents.get(null)||[],0)
+ return entries
+}
+function foldControl(key){
+ const closed=foldedLayers.has(key)
+ const b=button(closed?'Expand':'Collapse','chevron-down',()=>{
+  if(closed)foldedLayers.delete(key);else foldedLayers.add(key)
+  renderLayers()
+ })
+ b.className='fold';b.setAttribute('aria-expanded',String(!closed));return b
+}
 function renderLayers(){
- $('#pageName').textContent=pageTitle()+'  ▾';const scroll=layerList.scrollTop
+ const mobile=!wide.matches,layerList=mobile?$('#mobileList'):$('#layerList')
+ if(!layerList)return
+ const search=mobile?$('#mobileFilter'):$('#filterLayers')
+ $('#pageName').textContent=pageTitle()+'  ▾'
+ const scroll=layerList.scrollTop
  layerList.replaceChildren()
- const term=$('#filterLayers').value.toLowerCase()
- for(const o of layerTree()){
-  const label=layerName(o)
-  if(!label.toLowerCase().includes(term))continue
+ const term=search.value.toLowerCase().trim(),entries=layerEntries(term)
+ const visible=entries.map(e=>e.o).filter(Boolean)
+ function pick(e,items){
+  mode('select')
+  if(items.some(a=>a.hidden))edit(()=>items.forEach(a=>a.hidden=false))
+  const o=items[0],add=e.ctrlKey||e.metaKey
+  const next=add?new Set(selected):new Set()
+  const start=visible.indexOf(layerAnchor),end=visible.indexOf(o)
+  if(e.shiftKey&&start>=0&&end>=0){
+   for(const item of visible.slice(Math.min(start,end),Math.max(start,end)+1))next.add(item.id)
+  }else{
+   layerAnchor=o
+   const remove=add&&items.every(a=>next.has(a.id))
+   for(const a of items)if(remove)next.delete(a.id);else next.add(a.id)
+  }
+  select([...next].map(id=>objects.get(id)).filter(Boolean))
+  const p=center(o),x=view.x+p.x*view.z,y=view.y+p.y*view.z
+  if(mobile||term||x<335||x>innerWidth-360||y<96||y>innerHeight-125)fit(items)
+  if(mobile&&!add&&!e.shiftKey)hide()
+ }
+ for(const {o,key,members,children,level} of entries){
   const row=document.createElement('div')
-  row.className='layerRow';row.style.paddingLeft=Math.min(70,ancestors(o).length*14)+'px'
+  row.className='layerRow';row.style.paddingLeft=Math.min(70,level*15)+'px'
+  if(members){
+   const b=button('Select group','group',e=>pick(e,members))
+   b.append('Group · '+members.length)
+   row.classList.toggle('chosen',members.every(a=>selected.has(a.id)))
+   row.append(foldControl(key),b);layerList.append(row);continue
+  }
+  const label=layerName(o)
+  if(children&&!term)row.append(foldControl(o.id))
   row.draggable=!o.locked
   row.ondragstart=e=>{
    e.dataTransfer.setData('application/x-primex-layer',o.id)
@@ -242,29 +315,24 @@ function renderLayers(){
    })
   }
   row.classList.toggle('chosen',selected.has(o.id))
-  const b=button(label,({rect:'square',text:'type',comment:'message-square',pen:'pencil',arrow:'connect',line:'minus'})[o.type]||o.type,e=>{
-   if(o.hidden)edit(()=>o.hidden=false)
-   mode('select')
-   const next=e.shiftKey?new Set(selected):new Set()
-   if(next.has(o.id))next.delete(o.id);else next.add(o.id)
-   select([...next].map(id=>objects.get(id)))
-   const p=center(o),x=view.x+p.x*view.z,y=view.y+p.y*view.z
-   if(x<245||x>innerWidth-286||y<96||y>innerHeight-125)fit([o])
-  })
+  const b=button(label,({rect:'square',text:'type',comment:'message-square',pen:'pencil',arrow:'connect',line:'minus'})[o.type]||o.type,e=>pick(e,[o]))
   const text=document.createElement('span');text.textContent=label;b.append(text)
   row.append(b,button(o.locked?'Unlock':'Lock',o.locked?'lock':'lock-open',()=>edit(()=>o.locked=!o.locked)),button(o.hidden?'Show layer':'Hide layer',o.hidden?'eyeOff':'eye',()=>edit(()=>{o.hidden=!o.hidden;if(o.hidden)selected.delete(o.id)})))
   layerList.append(row)
  }
- $('#layerCount').textContent=layerList.childElementCount
+ if(!entries.length)block(layerList,'','p').textContent=term?'No matching layers':'No layers yet'
+ $('#layerCount').textContent=visible.length
  layerList.scrollTop=scroll
 }
 function refreshPanels(){
- if(!wide.matches)return
+ if(!wide.matches){if(panel==='properties')show(panel);return}
  if(!layers.hidden)renderLayers()
  if(inspector.hidden)return
- const scroll=props.scrollTop
+ const key=JSON.stringify([...selected])
+ const scroll=props.dataset.selection===key?props.scrollTop:0
+ props.dataset.selection=key
  const old=section
- section=props;props.replaceChildren()
+ clearInspector(inspector);section=props;props.replaceChildren()
  const os=selection(),o=os[0]
  try{
   if(!o){
@@ -277,11 +345,7 @@ function refreshPanels(){
    row('Components','diamond',()=>show('components'))
    row('Image','image',()=>$('#imageFile').click())
    divider();row('Export board','download',()=>show('export'))
-  }else{
-   info(os.length>1?os.length+' layers selected':layerName(o))
-   if(o.locked)row('Unlock','lock-open',()=>edit(()=>o.locked=false))
-   else properties(os,o,'properties')
-  }
+  }else properties(os,o)
  }finally{section=old}
  props.scrollTop=scroll
 }
@@ -289,7 +353,28 @@ Object.assign(icons,{
  eye:'<path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>',
  eyeOff:'<path d="M3 3l18 18M2 12q4-6 7-6m4 0q6 0 9 6l-3 4m-4 2Q7 21 2 12"/>'
 })
-$('#filterLayers').oninput=renderLayers
+function connectSearch(input){
+ input.oninput=renderLayers
+ input.onkeydown=e=>{
+  if(e.key==='Enter')$('#'+(wide.matches?'layerList':'mobileList')+' .layerRow button:not(.fold)')?.click()
+  if(e.key==='Escape'){input.value='';renderLayers();input.blur()}
+ }
+}
+function mobileLayers(){
+ const field=block(section,'field','label')
+ field.innerHTML=icon('search')
+ const input=block(field,'','input');input.id='mobileFilter';input.placeholder='Filter layers'
+ input.setAttribute('aria-label','Filter layers')
+ block(section,'','div').id='mobileList'
+ connectSearch(input);renderLayers()
+}
+function findOnBoard(){
+ show('layers')
+ const input=$(wide.matches?'#filterLayers':'#mobileFilter')
+ input.focus();input.select()
+}
+connectSearch($('#filterLayers'))
+
 $('#collapseLayers').onclick=()=>togglePanel(true)
 $('#collapseProps').onclick=$('#toggleProps').onclick=()=>togglePanel(false)
 wide.onchange=()=>{hide();panelLayout();refreshPanels()}

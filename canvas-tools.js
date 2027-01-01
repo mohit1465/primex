@@ -13,6 +13,8 @@ function patch(values,shared=false){
  edit(()=>{
   for(const o of editable()){
    if(o.type==='frame'&&('x' in values||'y' in values))moveChild(o,values.x??o.x,values.y??o.y)
+   if('w' in values)fixedOnResize(o,'w')
+   if('h' in values)fixedOnResize(o,'h')
    Object.assign(o,values)
    if(shared&&o.component)for(const a of objects.values())if(a.component===o.component&&!a.locked)Object.assign(a,values)
   }
@@ -26,7 +28,8 @@ function field(parent,label,k){
   if(k==='opacity')v=clamp(v/100,0,1)
   if(['w','h','size'].includes(k))v=clamp(v,1,20000)
   if(k==='leading')v=clamp(v,50,500);if(['gap','padding','radius','weight'].includes(k))v=clamp(v,0,500)
-  patch({[k]:v},!['x','y','w','h','angle'].includes(k))
+  if(dimensionKeys.includes(k))v=clamp(v,0,20000)
+  patch({[k]:v},!['x','y','w','h','angle',...dimensionKeys].includes(k))
  }
  el.append(input);parent.append(el);if(input.type==='number')scrub(el,input,o,k)
 }
@@ -61,42 +64,16 @@ function contextual(){
  if(o.locked){add('Unlock','lock-open',()=>edit(()=>o.locked=false));return}
  if(!['image','arrow','pen','line'].includes(o.type))add('Edit text','type',()=>editText(o))
  if(o.type==='note')add(o.votes?.includes(voter)?'Remove vote':'Vote','star',()=>edit(()=>{o.votes=o.votes?.includes(voter)?o.votes.filter(id=>id!==voter):[...(o.votes||[]),voter]}))
- add('Color','palette',()=>show('color'))
+ add('Color','palette',e=>openPaint(o,lineObject(o)||o.type==='pen'?'stroke':'fill',e.currentTarget))
  add('Properties','sliders-horizontal',()=>show('properties'))
  add('Duplicate','copy',duplicate)
  add('Delete','trash-2',remove)
 }
 function layerName(o){return o.label||o.text||o.type[0].toUpperCase()+o.type.slice(1)}
-function properties(os,o,name){
-  if(!o){hide();return}
-  const fields=document.createElement('div');fields.className='fields';section.append(fields)
-  for(const [label,k] of [['X','x'],['Y','y'],['Width','w'],['Height','h'],['Rotation','angle'],['Opacity %','opacity'],['Line width','weight'],['Corner radius','radius'],['Text size','size']])field(fields,label,k)
-  designControls(os,o)
-  row('Rename layer','pencil',()=>ask('Layer name',o.label||'',label=>patch({label})))
-  row('Bring to front','chevron-up',()=>patch({z:++zIndex}))
-  row('Send to back','chevron-down',()=>patch({z:Math.min(...all().map(a=>a.z))-1}))
-  row('Lock','lock',()=>{patch({locked:true});hide()})
-  row('Zoom to selection','maximize',()=>{fit(os);hide()})
-  row('Hide layer','circle-dot',()=>{patch({hidden:true});select([]);hide()})
-  if(os.length>1||o.group)row(o.group?'Ungroup':'Group','layers',()=>{patch({group:o.group?'':uid()});show(name)})
-  if(os.length>2)for(const [k,size] of [['x','w'],['y','h']])row('Distribute '+(k==='x'?'horizontally':'vertically'),'sliders-horizontal',()=>edit(()=>{
-   const list=editable().sort((a,b)=>a[k]-b[k])
-   if(list.length<3)return
-   const gap=(bounds(list)[size]-list.reduce((n,a)=>n+a[size],0))/(list.length-1)
-   let start=list[0][k]
-   for(const a of list){a[k]=start;start+=a[size]+gap}
-  }))
-  if(os.length>1){
-   for(const [label,k,size,factor] of [['Align left','x','w',0],['Center horizontally','x','w',.5],['Align top','y','h',0],['Center vertically','y','h',.5]])row(label,'sliders-horizontal',()=>edit(()=>{
-    const b=bounds(os);for(const a of editable())a[k]=b[k]+(b[size]-a[size])*factor
-   }))
-  }
-  row(o.component?'Detach component':'Create component','diamond',()=>{patch({component:o.component?'':uid()});show(name)})
-}
 function show(name){
  if(wide.matches&&name==='properties'){hide();togglePanel(false,true);return}
  if(wide.matches&&name==='layers'){hide();togglePanel(true,true);return}
- panel=name;side.classList.toggle('leftPane',leftTabs.includes(name));syncSwitch();side.classList.toggle('layerSheet',name==='layers');side.hidden=false;section.replaceChildren()
+ clearInspector(side);panel=name;side.classList.toggle('leftPane',leftTabs.includes(name));syncSwitch();side.classList.toggle('layerSheet',name==='layers');side.hidden=false;section.replaceChildren()
  $('aside h2').textContent=({pages:'Pages',menu:'Board',templates:'Templates',layers:'Layers',properties:'Properties',shapes:'Shapes',comments:'Comments',color:'Color',more:'Tools',export:'Export',boards:'My boards',timer:'Focus timer',share:'Collaborate',help:'Shortcuts',components:'Components'})[name]
  const os=selection(),o=os[0]
  if(name==='pages'){pageMenu()}else if(name==='menu'){
@@ -123,12 +100,12 @@ function show(name){
  }else if(name==='templates'){
   info('Insert an editable layout beside your work.')
   for(const label of ['Mind map','Flowchart','Kanban','Retrospective','Brainstorm','Wireframes'])row(label,'layout-grid',()=>template(label))
- }else if(name==='shapes'){
-  for(const [type,label,sym] of [['rect','Rectangle','square'],['ellipse','Ellipse','ellipse'],['diamond','Diamond','diamond'],['triangle','Triangle','triangle'],['line','Line','minus'],['arrow','Connector','connect']])row(label,sym,()=>{mode(type);hide()})
- }else if(name==='layers'||name==='comments'||name==='components'){
+ }else if(name==='layers'){
+  mobileLayers()
+ }else if(name==='comments'||name==='components'){
   if(name==='comments')row('Add comment','plus',()=>{mode('comment');hide()})
   if(name==='components')info('Create linked copies in Properties. Style changes sync across instances.')
-  let entries=all().reverse().filter(a=>name==='layers'||(name==='comments'?a.type==='comment':a.component));if(name==='components')entries=[...new Map(entries.map(a=>[a.component,a])).values()]
+  let entries=all().reverse().filter(a=>(name==='comments'?a.type==='comment':a.component));if(name==='components')entries=[...new Map(entries.map(a=>[a.component,a])).values()]
   if(!entries.length)info('Nothing here yet.')
   for(const a of entries){
    const b=row((a.author?a.author+' · ':'')+layerName(a),a.locked?'lock':a.hidden?'circle-dot':name==='comments'?'message-square':'layers',()=>{
@@ -230,9 +207,10 @@ const actions={present,prev:()=>go(-1),next:()=>go(1),exit:()=>{slide=-1;documen
 for(const el of $$('[data-act]'))el.onclick=()=>{const id=el.dataset.act;if(id==='layers'&&wide.matches){const active=leftTabs.includes(panel);hide();togglePanel(true,active)}else if(actions[id])actions[id]();else if(panel===id)hide();else show(id)}
 $('#projectMenu').onclick=()=>panel==='menu'?hide():show('menu')
 $('#close').onclick=hide
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('aside,dialog,#projectMenu,[data-act],#watch')&&!leftTabs.includes(panel))hide()})
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('aside,dialog,.pxPicker,.choicePop,#projectMenu,[data-act],#watch')&&!leftTabs.includes(panel))hide()})
 document.addEventListener('keydown',e=>{
- if(e.target.matches('input,textarea,select')||document.querySelector('dialog[open]'))return
+ if(e.target.closest('.pxPicker,.choicePop')||e.target.matches('input,textarea,select')||document.querySelector('dialog[open]'))return
+ if(e.target.matches('button,summary')&&['Enter',' '].includes(e.key))return
  const k=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey
  if(slide>=0){if(k==='escape')actions.exit();else if(k==='arrowright'||k===' ')go(1);else if(k==='arrowleft')go(-1);return}
  if(ctrl){
@@ -240,7 +218,7 @@ document.addEventListener('keydown',e=>{
   if(fn){e.preventDefault();fn()}return
  }
  if(k===' '){space=true;e.preventDefault()}
- if(k==='escape'){abortGesture();hide();mode('select');select([])}
+ if(k==='escape'){shapeBar.hidden=true;abortGesture();hide();mode('select');select([])}
  if(k==='1')fit()
  if(k==='delete'||k==='backspace')remove()
  if(k==='enter')editText(selection()[0])
@@ -356,23 +334,3 @@ $('#imageFile').onchange=e=>{imageFile(e.target.files[0]);e.target.value=''}
 stage.ondragover=e=>e.preventDefault()
 stage.ondrop=e=>{e.preventDefault();imageFile(e.dataTransfer.files[0],pos(e.clientX,e.clientY))}
 document.addEventListener('paste',e=>{if(e.clipboardData.files.length)imageFile(e.clipboardData.files[0])})
-
-
-function findOnBoard(){
- show('comments');panel='find';$('aside h2').textContent='Find on board'
- section.replaceChildren()
- const input=document.createElement('input')
- input.placeholder='Search text and layer names'
- input.setAttribute('aria-label',input.placeholder)
- section.append(input)
- input.oninput=()=>{
-  while(section.lastChild!==input)section.lastChild.remove()
-  const term=input.value.toLowerCase().trim()
-  for(const o of all().reverse().filter(o=>!o.hidden&&(layerName(o)+' '+o.text).toLowerCase().includes(term))){
-   row(layerName(o),'search',()=>{hide();mode('select');select([o]);fit([o])})
-  }
-  if(!section.querySelector('button'))info('No matches')
- }
- input.onkeydown=e=>{if(e.key==='Enter')section.querySelector('button')?.click();if(e.key==='Escape')hide()}
- input.oninput();input.focus()
-}

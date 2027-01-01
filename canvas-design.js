@@ -6,10 +6,11 @@ function designData(o,v){
  for(const [k,values] of Object.entries(choices))if(values.includes(o[k]))v[k]=o[k]
  for(const k of ['page','parent'])if(typeof o[k]==='string')v[k]=o[k].slice(0,80)
  for(const k of ['portA','portB'])if([0,1,2,3].includes(o[k]))v[k]=o[k]
- for(const k of ['gap','padding','leading','tracking','gradientAngle','order'])if(Number.isFinite(o[k]))v[k]=clamp(o[k],-1e6,1e6)
- for(const k of ['italic','underline','hug','paintFrame'])v[k]=!!o[k]
+ for(const k of ['gap','padding','leading','tracking','gradientAngle','order',...dimensionKeys])if(Number.isFinite(o[k]))v[k]=clamp(o[k],-1e6,1e6)
+ for(const k of ['italic','underline','hug','paintFrame','wrap'])v[k]=!!o[k]
  for(const k of ['second','textColor'])if(o[k])v[k]=validColor(o[k])
  if(Array.isArray(o.bends))v.bends=o.bends.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)).slice(0,100).map(p=>({x:p.x,y:p.y}))
+ gradientData(o,v)
  return v
 }
 function currentPage(o){return (o.page||'main')===page}
@@ -59,25 +60,6 @@ function moveChild(a,x,y){
  const dx=x-a.x,dy=y-a.y
  for(const b of [a,...(a.type==='frame'?descendants(a):[])]){b.x+=dx;b.y+=dy}
 }
-function layoutFrames(){
- const frames=all().filter(a=>a.type==='frame').sort((a,b)=>ancestors(b).length-ancestors(a).length)
- for(const f of frames){
-  if(!f.layout||f.layout==='Free')continue
-  const horizontal=f.layout==='Horizontal',gap=f.gap??16,pad=f.padding??20
-  const list=kids(f).filter(a=>!a.hidden&&!lineObject(a))
-  if(!list.length)continue
-  const sum=list.reduce((s,a)=>s+(horizontal?a.w:a.h),0)+gap*(list.length-1)
-  const cross=Math.max(...list.map(a=>horizontal?a.h:a.w))
-  if(f.hug){f.w=(horizontal?sum:cross)+pad*2;f.h=(horizontal?cross:sum)+pad*2}
-  let offset=pad
-  for(const a of list){
-   const t=f.cross==='End'?1:f.cross==='Center'?.5:0
-   const space=pad+((horizontal?f.h-a.h:f.w-a.w)-2*pad)*t
-   moveChild(a,f.x+(horizontal?offset:space),f.y+(horizontal?space:offset))
-   offset+=(horizontal?a.w:a.h)+gap
-  }
- }
-}
 function frameSelection(){
  const list=editable().filter(o=>!lineObject(o)&&!ancestors(o).some(p=>selected.has(p.id)))
  if(!list.length)return
@@ -87,60 +69,6 @@ function frameSelection(){
   list.sort((a,b)=>a.x-b.x).forEach((a,i)=>{a.parent=f.id;a.order=i})
   selected=new Set([f.id])
  })
-}
-function option(label,key,o,initial,shared=false){
- const el=document.createElement('label'),input=document.createElement('select')
- el.textContent=label
- for(const v of choices[key])input.add(new Option(v,v))
- input.value=o[key]||initial
- input.onchange=()=>{patch({[key]:input.value},shared);if(!wide.matches)show('properties')}
- el.append(input);section.append(el)
-}
-function paintChoice(o,key){
- const b=row(key==='fill'?'Fill':key==='stroke'?'Stroke':'Text color','palette',()=>{
-  const fill=key==='fill'
-  primePicker({color:o[key]||ink,opacity:o.opacity,gradients:fill,mode:fill?o.gradient:'Solid',second:o.second,angle:o.gradientAngle},p=>{
-   patch({[key]:p.color,opacity:p.opacity,...(fill&&o.type==='frame'?{paintFrame:true}:{}),...fill?{gradient:p.mode,second:p.second,gradientAngle:p.angle}:{}},true)
-   if(!wide.matches&&panel)show(panel)
-  })
- })
- b.querySelector('svg').remove()
- const sample=document.createElement('i')
- sample.style.background=key==='fill'&&o.gradient&&o.gradient!=='Solid'?(o.gradient==='Radial'?'radial-gradient(circle,':'linear-gradient('+(o.gradientAngle??90)+'deg,')+o.fill+','+o.second+')':o[key]||ink
- sample.className='paintChip';b.prepend(sample)
-}
-function designControls(os,o){
- if(lineObject(o)){
-  info('Connector')
-  option('Path','route',o,'Straight');option('Stroke style','dash',o,'Solid')
-  option('Start','startHead',o,'None');option('End','endHead',o,o.type==='arrow'?'Arrow':'None')
-  row('Add bend','plus',()=>edit(()=>insertBend(o,(o.bends||[]).length)))
-  if(o.bends?.length)row('Remove last bend','minus',()=>patch({bends:o.bends.slice(0,-1)}))
-  if(o.bends?.length)row('Remove bends','minus',()=>patch({bends:[]}))
-  paintChoice(o,'stroke');return
- }
- if(os.length>1)row('Wrap in auto layout','layers',frameSelection)
- if(o.type==='frame'){
-  info('Auto layout')
-  option('Direction','layout',o,'Free')
-  if(o.layout&&o.layout!=='Free'){
-   option('Alignment','cross',o,'Start')
-   const fields=document.createElement('div');fields.className='fields';section.append(fields)
-   field(fields,'Gap','gap');field(fields,'Padding','padding')
-   row(o.hug?'Use fixed size':'Hug contents','frame',()=>{patch({hug:!o.hug});if(!wide.matches)show('properties')})
-  }
- }
- if(o.parent)row('Remove from frame','layers',()=>patch({parent:undefined}))
- if(!['image','pen'].includes(o.type))paintChoice(o,'fill')
- paintChoice(o,'stroke')
- if(!['image','pen','comment'].includes(o.type)){
-  divider();info('Typography')
-  option('Font','font',o,'Inter',true);option('Align','align',o,['text','frame'].includes(o.type)?'left':'center',true)
-  const fields=document.createElement('div');fields.className='fields';section.append(fields)
-  field(fields,'Line height %','leading');field(fields,'Letter spacing','tracking')
-  for(const k of ['bold','italic','underline'])row(k[0].toUpperCase()+k.slice(1),'type',()=>{patch({[k]:!o[k]},true);if(!wide.matches)show('properties')}).setAttribute('aria-pressed',!!o[k])
-  if(o.type!=='text')paintChoice(o,'textColor')
- }
 }
 function scrub(el,input,o,k){
  const tag=document.createElement('span');tag.textContent=el.firstChild.textContent;el.firstChild.replaceWith(tag)
@@ -161,10 +89,12 @@ function scrub(el,input,o,k){
    if(['w','h','size'].includes(k))n=clamp(n,1,20000)
    if(['radius','weight','gap','padding'].includes(k))n=clamp(n,0,500)
    if(k==='opacity')n=clamp(n,0,100)
+   if(dimensionKeys.includes(k))n=clamp(n,0,20000)
    if(k==='leading')n=clamp(n,50,500)
    input.value=n
    for(const f of editable()){
     if(f.type==='frame'&&(k==='x'||k==='y'))moveChild(f,k==='x'?n:f.x,k==='y'?n:f.y)
+    fixedOnResize(f,k)
     f[k]=k==='opacity'?n/100:n
    }
    layoutFrames();paint()
@@ -182,12 +112,6 @@ function scrub(el,input,o,k){
   document.addEventListener('pointercancel',end)
   window.addEventListener('blur',end)
  }
-}
-function gradientInfo(o){
- if(!o.gradient||o.gradient==='Solid')return {defs:'',paint:o.fill}
- const id='paint'+o.id.replace(/[^a-z0-9]/gi,'')
- const t=o.gradient==='Radial'?'radialGradient':'linearGradient'
- return {paint:'url(#'+id+')',defs:'<defs><'+t+' id="'+id+'" gradientTransform="rotate('+((o.gradientAngle??90)-90)+' .5 .5)"><stop stop-color="'+o.fill+'"/><stop offset="1" stop-color="'+validColor(o.second)+'"/></'+t+'></defs>'}
 }
 const edges=[[0,-1],[1,0],[0,1],[-1,0]]
 function port(o,i){
@@ -340,17 +264,6 @@ $('#locate').onclick=()=>fit(selection())
 const leftTabs=['templates','pages','comments','components','timer']
 function syncSwitch(){
  for(const b of $$('#side button'))b.setAttribute('aria-pressed',String(b.dataset.act===panel||b.dataset.act==='layers'&&!layers.hidden&&!leftTabs.includes(panel)))
-}
-function layerTree(){
- const list=all().reverse(),result=[],seen=new Set()
- function add(o){
-  if(seen.has(o))return
-  seen.add(o);result.push(o)
-  if(o.type==='frame')for(const a of list)if(a.parent===o.id)add(a)
- }
- for(const o of list)if(!o.parent||!objects.has(o.parent))add(o)
- list.forEach(add)
- return result
 }
 $('#pageName').onclick=()=>show('pages')
 const watch=document.createElement('div')

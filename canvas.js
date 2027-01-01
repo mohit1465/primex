@@ -175,25 +175,26 @@ function zoom(z,x=innerWidth/2,y=innerHeight/2,smooth=true){
  if(smooth)moveView(v);else setView(v)
 }
 function paint(){
- let out=all().filter(visibleItem).map(o=>draw(ghosts.get(o.id)?.o||o)).join('')
+ let out=all().filter(visibleItem).map(o=>draw(painted(ghosts.get(o.id)?.o||o))).join('')
  for(const {o} of ghosts.values())if(currentPage(o)&&!objects.has(o.id))out+=draw(o)
  const z=view.z
  function box({x,y,w,h}){
   return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#669eff22" stroke="#619cff" stroke-width="'+1.25/z+'" pointer-events="none"/>'
  }
- if(selected.size&&selection().length)out+=handles()
+ if(!paintDraft?.gradient&&selected.size&&selection().length)out+=handles()
  if(drag?.mode==='marquee')out+=box(drag.r,false)
  for(const user of peers.values()){
   const p=user.p
   if((user.page||'main')===page&&p&&Number.isFinite(p.x)&&Number.isFinite(p.y))out+='<g pointer-events="none" transform="translate('+p.x+' '+p.y+') scale('+1/z+')"><path d="M0 0L6 21 11 12 21 8Z" fill="'+user.color+'" stroke="#111"/><rect x="12" y="14" rx="9" width="'+(16+user.name.length*8)+'" height="25" fill="'+user.color+'"/><text x="20" y="31" font-size="13" fill="#121310">'+esc(user.name)+'</text></g>'
  }
- world.innerHTML=out+extras();locateSelection()
+ world.innerHTML=out+(paintDraft?.gradient?gradientHandles():extras());locateSelection()
  if(typing)positionText()
 }
 function redraw(){
  paint();$('#title').textContent=boardName;$('#history button').disabled=!undo.length;$('#history button:last-child').disabled=!redo.length
  contextual();refreshPanels()
- if(['layers','comments','components'].includes(panel))show(panel)
+ if(panel==='layers')renderLayers()
+ else if(['comments','components'].includes(panel))show(panel)
 }
 function mode(name){
  tool=name;stage.style.cursor=name==='select'?'default':name==='pan'?'grab':'crosshair'
@@ -201,11 +202,11 @@ function mode(name){
  if(name!=='select')select([])
  const active=dock.querySelector('[aria-pressed=true]')
  const more=dock.querySelector('[data-tool=more]')
- more.innerHTML=icon(active&&!active.offsetWidth?tools[name][1]:'ellipsis')
+ more.innerHTML=icon(active&&!active.offsetWidth?(tools[name]||tools.rect)[1]:'ellipsis')
  if(active)active.scrollIntoView({inline:'nearest',block:'nearest'})
 }
 for(const [key,[label,sym]] of Object.entries(tools)){
- const b=button(label,sym,()=>{if(key==='more')show('more');else if(key==='rect')show('shapes');else if(key==='image')$('#imageFile').click();else{hide();mode(key)}})
+ const b=button(label,sym,()=>{if(key==='more')show('more');else if(key==='rect')openShapes();else if(key==='image')$('#imageFile').click();else{hide();mode(key)}})
  b.dataset.tool=key;dock.append(b)
 }
 function groupOf(o){
@@ -233,6 +234,12 @@ stage.onpointerdown=e=>{
  }
  const p=pos(e.clientX,e.clientY),o=targetAt(e),handle=e.target.dataset.handle
  drag={p,x:e.clientX,y:e.clientY,v:view}
+ if(e.target.dataset.grad!=null){
+  drag.mode='gradient';drag.grad=e.target.dataset.grad
+  if(drag.grad==='add')dragGradient(p)
+  else if(Number.isInteger(+drag.grad))window.activePicker.select(+drag.grad)
+  return
+ }
  if(space||e.button===1||tool==='pan'){
   drag.mode='pan';stage.style.cursor='grabbing';return
  }
@@ -287,6 +294,7 @@ stage.onpointermove=e=>{
  if((drag.mode==='rotate'||drag.mode==='resize')&&!selection().length)return abortGesture()
  const {mode:m,p:a,o,r}=drag
  let dx=p.x-a.x,dy=p.y-a.y
+ if(m==='gradient')return dragGradient(p)
  if(m==='pan'){setView({...drag.v,x:drag.v.x+e.clientX-drag.x,y:drag.v.y+e.clientY-drag.y});return}
  if(Math.hypot(dx,dy)*view.z<3&&!drag.moved)return
  drag.moved=true
@@ -304,6 +312,10 @@ stage.onpointermove=e=>{
   }
  }else if(m==='resize'||m==='rotate'){
   transformSelection(p,e)
+  if(m==='resize'){
+   for(const item of editable())for(const key of ['w','h'])if(Math.abs(item[key]-before.get(item.id)[key])>.001)fixedOnResize(item,key)
+   layoutFrames()
+  }
  }else if(m==='marquee')drag.r=box
  else if(m==='eraser'){const f=targetAt({target:document.elementFromPoint(e.clientX,e.clientY)||stage});if(f&&!f.locked){objects.delete(f.id);selected.delete(f.id)}}
  else if(m==='pen'){
@@ -323,6 +335,7 @@ stage.onpointerup=e=>{
  if(touches.size<2)pinch=null
  if(!drag)return
  guides='';const {mode:m,o,moved,r,keep}=drag;drag=null;$('#measure').hidden=true
+ if(m==='gradient')return
  if(m==='pan'){stage.style.cursor=tool==='pan'?'grab':'default';paint();return}
  if(m==='marquee'){select(keep.concat(moved?all().filter(f=>{const b=envelope(f);return !f.hidden&&!f.locked&&(f.type!=='frame'||(inside(b,r)&&inside({x:b.x+b.w,y:b.y+b.h},r)))&&b.x<r.x+r.w&&b.y<r.y+r.h&&b.x+b.w>r.x&&b.y+b.h>r.y}):[]));return}
  if(m==='move'&&moved)for(const a of editable())if(!ancestors(a).some(f=>selected.has(f.id))){
@@ -348,7 +361,7 @@ stage.onpointerup=e=>{
  if(o&&['comment','text','note'].includes(m))editText(o)
  else if(o&&m==='move'&&!moved){
   if(o.type==='comment')show('comments')
-  else if(lastTap?.id===o.id&&performance.now()-lastTap.t<420){lastTap=null;editText(o)}
+  else if(!e.shiftKey&&lastTap?.id===o.id&&performance.now()-lastTap.t<420){lastTap=null;editText(o)}
   else lastTap={id:o.id,t:performance.now()}
  }else lastTap=null
 }
