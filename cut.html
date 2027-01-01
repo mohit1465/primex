@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>PrimeX Cut · Audio & video editor</title>
+<link rel="stylesheet" href="primex.css"><link rel="stylesheet" href="toast.css"><link rel="stylesheet" href="cut.css"></head>
+<body>
+<header><a class="brand" href="./"><i class="mark"></i>PrimeX Cut</a><div id="history"></div><div id="actions"></div></header>
+<main>
+<aside id="library"><h2>Media</h2><div id="add"></div><h2>Layers</h2><div id="layers"></div></aside>
+<section id="stage"><canvas aria-label="Composition preview"></canvas><div id="welcome"><div id="wave"></div><h1>Start your edit</h1><p>Drop video, audio or images here</p><button class="primary" id="import">Import media</button></div></section>
+<aside id="properties"></aside>
+</main>
+<footer><div id="transport"></div><input type="range" id="seek" aria-label="Playhead" min="0" step=".001" value="0"><div id="tracks"></div></footer>
+<input hidden type="file" multiple id="files" accept="video/*,audio/*,image/*">
+<dialog></dialog>
+<script src="icons.js"></script><script src="toast.js"></script><script src="cut.js"></script></body></html>

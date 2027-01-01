@@ -23,7 +23,7 @@ function dashboard(){
  function render(){
   document.querySelectorAll('nav button').forEach((button,index)=>button.setAttribute('aria-pressed',String(index===tab)))
   $('#theme').innerHTML=icon(state.dark?'sun':'moon')
-  let list=[{name:'PrimeX Meet',id:'meet',url:'meet.html',desc:'Host or join a video meeting.'},{name:'PrimeX Code',id:'code',url:'code.html',desc:'Write, run and preview code.'},{name:'PrimeX Canvas',id:'canvas',url:'canvas.html',desc:'Sketch, map ideas and collaborate live.'},{name:'PrimeX Drop',id:'drop',url:'drop.html',desc:'Transfer files and notes between devices.'},...state.links]
+  let list=[{name:'PrimeX Meet',id:'meet',url:'meet.html',desc:'Host or join a video meeting.'},{name:'PrimeX Code',id:'code',url:'code.html',desc:'Write, run and preview code.'},{name:'PrimeX Canvas',id:'canvas',url:'canvas.html',desc:'Sketch, map ideas and collaborate live.'},{name:'PrimeX Drop',id:'drop',url:'drop.html',desc:'Transfer files and notes between devices.'},{name:'PrimeX Cut',id:'cut',url:'cut.html',desc:'Edit video, mix audio and create reels.'},...state.links]
   if(tab===1)list=list.filter(t=>state.stars.includes(t.id))
   if(tab===2)list=state.recent.map(id=>list.find(t=>t.id===id)).filter(Boolean)
   list=list.filter(t=>(t.name+' '+t.desc).toLowerCase().includes(search.value.trim().toLowerCase()))
@@ -47,7 +47,7 @@ function dashboard(){
     state.stars=star?state.stars.filter(id=>id!==t.id):[...state.stars,t.id]
     save();pxToast(star?'Removed from favorites':'Added to favorites');render();grid.children[list.indexOf(t)]?.querySelector('button').focus()
    }
-   if(!meet&&!code&&t.id!=='canvas'&&t.id!=='drop'){
+   if(!meet&&!code&&t.id!=='canvas'&&t.id!=='drop'&&t.id!=='cut'){
     const remove=document.createElement('button')
     remove.innerHTML=icon('trash-2');remove.setAttribute('aria-label','Remove '+t.name)
     remove.onclick=()=>{
@@ -73,6 +73,14 @@ function dashboard(){
     el('a').innerHTML='Open Drop'+icon('arrow-up-right')
     el('a').className='primary'
     card.insertAdjacentHTML('afterbegin','<img class="dropArt" src="plane.svg" alt="">')
+   }
+   if(t.id==='cut'){
+    card.className='featured cutCard'
+    el('.shortcut').className='camera'
+    el('.camera').innerHTML=icon('audio-lines')
+    el('a').innerHTML='Open Cut'+icon('arrow-up-right')
+    el('a').className='primary'
+    card.insertAdjacentHTML('afterbegin','<div aria-hidden="true" class="cutArt">'+[21,40,64,35,79,120,84,56,98,62,38,50,23].map(h=>'<i style="height:'+h+'px"></i>').join('')+'</div>')
    }
    if(code){
     card.className='featured codeCard'

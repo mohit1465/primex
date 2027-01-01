@@ -90,3 +90,11 @@ Send up to 200 files at once. Larger transfers depend on available browser stora
 ## Dashboard weather
 
 Local weather is optional. When enabled, the dashboard sends coordinates rounded to two decimal places to Open-Meteo for current conditions. The clock and time-based landscape work without location access.
+
+## PrimeX Cut
+
+Open cut.html to edit local media. Import video and images in sequence. Use Overlay for a second visual track or Audio for an independent mix. Select a clip in the timeline, then scrub to split it. Drag on the stage to position a layer. Use the inspector for timing, volume, fades, text, transforms and color removal. Magic wand samples connected pixels in each frame and does not track moving subjects.
+
+Presets are stored with media in this browser's IndexedDB. Save before closing the page. Opening a preset can restore the edit or apply its overlays to the current sequence. Browser storage and memory limit project size.
+
+Video export captures the stage and mix in real time. Keep the tab visible. Available containers depend on the browser. WAV uses offline decoding of audible tracks. Mute silent video files if the browser cannot decode their audio.

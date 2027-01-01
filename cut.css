@@ -1,0 +1,40 @@
+body{height:100dvh;display:grid;grid-template-rows:66px 1fr clamp(174px,26vh,320px);overflow:hidden;font-size:13px}
+header,#actions,#history,#transport,.row,#add{display:flex;gap:6px;align-items:center}
+header{padding:0 16px;border-bottom:1px solid var(--line)}#actions{margin-left:auto}.brand{font-size:20px;margin-right:16px}
+button,select,input{height:40px;padding:0 12px;background:var(--raised);border-radius:14px;min-width:0;gap:7px}
+button{border-radius:22px}button.icon{padding:0;width:40px;flex:none}button:hover{background:var(--line)}button.primary,.active,button.primary:hover,button.active:hover{background:var(--lime);color:var(--ink)}
+main{display:grid;grid-template-columns:232px 1fr 288px;min-height:0}
+aside,footer{background:var(--surface);padding:14px;overflow:auto;scrollbar-width:thin}
+h2{font-size:15px;letter-spacing:-.04em;margin:6px 0 12px}h2:not(:first-child){border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+#add{display:grid;grid-template-columns:1fr 1fr}#add button{flex-direction:column;height:70px;border-radius:18px}
+#layers button{width:100%;justify-content:flex-start;margin-bottom:4px}button span{overflow:hidden;text-overflow:ellipsis}
+#stage{display:grid;place-items:center;min-width:0;min-height:0;position:relative;background:radial-gradient(ellipse at center,#262a29,#101211);container-type:size;overflow:hidden}
+canvas{width:min(94cqw,94cqh * var(--ratio));height:auto;touch-action:none;box-shadow:0 10px 32px #0006}
+#welcome{text-align:center;color:white}h1{font-size:clamp(22px,5cqw,36px);letter-spacing:-.055em;margin:14px 0 0}p{color:var(--muted)}#welcome p{color:#c1c7c3;margin:5px 0 20px}
+#wave{display:flex;align-items:center;justify-content:center;gap:4px;height:min(26cqh,130px)}
+#wave i{width:5px;border-radius:10px;background:linear-gradient(#dcff68,#4ce6c0);animation:pulse 2s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scaleY(.42)}}
+#properties label{display:grid;gap:5px;margin:9px 0;color:var(--muted);font-size:12px}
+#properties :is(input,select,textarea){color:var(--text);font-size:13px}
+textarea{resize:vertical;width:100%;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit}
+.row>*{flex:1;min-width:0}.row{margin:5px 0;flex-wrap:wrap}.row button{padding:0 8px;min-width:38px}
+input[type=range]{padding:0;accent-color:var(--accent);height:20px}input[type=color]{padding:5px}
+footer{display:grid;grid-template-rows:44px 28px 1fr;overflow:hidden;padding:8px 16px 12px;border-top:1px solid var(--line)}
+#transport{justify-content:center;font-variant-numeric:tabular-nums}#time{margin:0 10px;color:var(--muted)}
+#tracks{overflow:auto;scrollbar-width:thin;position:relative;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 10%);border-radius:10px}
+.lane{height:39px;position:relative}.lane button{position:absolute;overflow:hidden;justify-content:start;border-radius:10px;height:36px;color:#112027;background:#a8cafa;border:2px solid var(--surface);padding:0 8px}.lane .base{background:#d4fb51}.lane .audio{background:#68e5c5}.lane .chosen{box-shadow:inset 0 0 0 2px #182018;outline:2px solid var(--text);outline-offset:-2px}
+#needle{position:absolute;width:2px;top:0;background:var(--text);pointer-events:none}
+dialog{max-height:88dvh;overflow:auto;width:min(410px,95vw)}dialog>*{margin-bottom:10px}
+.mobile{display:none}
+@media(max-width:850px){
+body{grid-template-rows:56px 1fr 182px}header{padding:0 6px}.brand{font-size:15px;margin:0}.mark{width:22px;height:22px}
+main{display:block;position:relative}#stage{height:100%}aside{display:none;position:absolute;inset:auto 0 0;max-height:80%;border-radius:22px 22px 0 0;z-index:2;box-shadow:0 -12px 42px #0005}aside.open{display:block}
+.mobile{display:flex}#history{display:none}footer{padding:5px}#transport,#actions{gap:3px}button.icon{width:36px;height:36px}#time{margin:0;font-size:11px}#transport button{padding:0 8px}#transport svg{width:17px}#actions .primary{padding:0 10px}
+}
+@media(max-width:390px){#actions svg{width:17px}#actions button.icon{width:30px}#time{font-size:10px}#transport button{width:31px}}
+@media(prefers-reduced-motion:reduce){#wave i{animation:none}}
+dialog :is(video,audio,progress){width:100%;max-height:44dvh}dialog .row button:first-child{flex:4}#library{overflow-wrap:anywhere}
+@media(max-width:850px){#transport button span{display:none}.mobile.row{position:sticky;bottom:0;background:var(--surface)}}
+@media(max-height:490px){body{grid-template-rows:52px 1fr 122px}#wave,#welcome p{display:none}aside.open{position:fixed;max-height:90dvh}}
+.lane button[data-wave] canvas{position:absolute;inset:0;width:100%;height:100%;box-shadow:none;opacity:.35}.lane button span{position:relative;z-index:1}
+#stage>canvas{cursor:move}
