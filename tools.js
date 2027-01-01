@@ -1,6 +1,7 @@
 // Browser Git uses a dedicated IndexedDB filesystem. It never writes to a picked directory.
 let repo
 async function gitSync(){
+ if(project)throw Error('Local sample Git is separate from opened folders. Use GitHub to commit a selected file.')
  if(!repo){
   const fs=new LightningFS('primex-code-git')
   repo={fs,dir:'/project'}
@@ -31,7 +32,7 @@ async function branch(ref,create=false){
  }
  if(!files.length)return
  for(const s of sessions.values())s.dispose()
- sessions.clear();states.clear();roots.clear();model.files=files;model.dirs=[];model.tabs=[]
+ sessions.clear();states.clear();model.files=files;model.dirs=[];model.tabs=[]
  files.filter(f=>['js','ts'].includes(f.lang)).forEach(session)
  openFile(file(model.active)?.name||files[0].name)
  web.srcdoc='';previewId=null;showOutput(false)
@@ -71,7 +72,7 @@ async function sourceControl(){
  choose('Local Git · '+head,Object.fromEntries(Object.entries(actions).map(([key,fn])=>[key,guard(fn)])))
 }
 function guard(fn){return async()=>{try{await fn()}catch(e){alert(e.message)}}}
-$('#history').onclick=guard(sourceControl)
+$('#history').onclick=()=>accountMenu()
 let activeTest
 const results=new Map()
 function finishTest(label){
@@ -107,20 +108,20 @@ function renderTests(){
  }
  const add=document.createElement('button')
  add.textContent='+ New test'
- add.onclick=()=>{
+ add.onclick=async()=>{
   let n=1,name='example.test.js'
   while(file(name))name='example'+(++n)+'.test.js'
-  model.files.push({name,lang:'js',body:'function sum(a, b) { return a + b; }\nconsole.assert(sum(2, 3) === 5, "Unexpected sum");\n'})
+  const sample={name,lang:'js',body:'function sum(a, b) { return a + b; }\nconsole.assert(sum(2, 3) === 5, "Unexpected sum");\n'};try{await createOnDisk(name,false,sample.body)}catch(e){alert(e.message);return}model.files.push(sample)
   openFile(name);renderTests()
  }
  pane.append(add)
 }
 
-function tasks(){
+async function tasks(){
  const config=model.files.find(f=>/(^|\/)tasks\.json$/.test(f.name))
  if(!config){
   const name='tasks.json'
-  model.files.push({name,lang:'json',body:JSON.stringify({tasks:[{label:'Run '+model.active,file:model.active}]},null,2)})
+  const body=JSON.stringify({tasks:[{label:'Run '+model.active,file:model.active}]},null,2);await createOnDisk(name,false,body);model.files.push({name,lang:'json',body})
   openFile(name);return
  }
  const actions={}
@@ -161,7 +162,7 @@ const extraCommands={
 
 const points=new Map()
 function debug(){
- if(running)return
+ if(running||!current())return
  if(current().lang!=='js')return alert('Step debugging supports ES5 JavaScript. Use Run for other files.')
  showOutput(true);startedAt=performance.now();log.replaceChildren()
  execute({...current(),lang:'debug',points:[...(points.get(current())||[])]}).catch(e=>{print(e.message,true);stop('Debug failed')})
@@ -205,7 +206,7 @@ $('#shell').onkeydown=e=>{
   case 'open':case 'run':
    if(!target)return print('File not found',true)
    openFile(target.name);if(cmd==='run'&&!running)start();break
-  case 'git':guard(sourceControl)();break
+  case 'git':accountMenu();break
   case 'test':tests();break
   case 'tasks':guard(tasks)();break
   case 'exit':input.hidden=true;break

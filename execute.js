@@ -182,6 +182,7 @@ window.addEventListener('message',e=>{
  }
 })
 async function start(){
+ if(!current())return
  showOutput(true)
  if(running){stop();return}
  persist();startedAt=performance.now();log.replaceChildren();previewId=null

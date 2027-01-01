@@ -94,6 +94,7 @@ function theme(){
  $('#theme').innerHTML=icon(model.light?'moon':'sun')
 }
 function persist(){
+ if(project)return diskStatus()
  try{localStorage.setItem(storageKey,JSON.stringify(model));$('#saveState').textContent='Saved locally'}
  catch{$('#saveState').textContent='Storage full · Export ZIP'}
 }
@@ -118,14 +119,19 @@ function session(f){
  return sessions.get(f)
 }
 function openFile(name){
+ document.body.classList.toggle('empty',!name)
+ if(!name){
+  model.active='';editor.setModel(null);$('#language').textContent='';$('#crumb').textContent='';$('#cursor').textContent=''
+  drawFiles();persist();return
+ }
  for(const d of folded)if(name.startsWith(d+"/"))folded.delete(d)
  if(editor.getModel())states.set(editor.getModel(),editor.saveViewState())
  model.active=name
  if(!model.tabs.includes(name))model.tabs.push(name)
  const s=session(current())
  editor.setModel(s);if(states.has(s))editor.restoreViewState(states.get(s))
- $('#language').textContent=modes[current().lang]+' ⌄'
- $('#crumb').textContent=name.replaceAll('/',' › ')
+ $('#language').innerHTML=modes[current().lang]+icon('down')
+ $('#crumb').replaceChildren(...name.split('/').flatMap((p,i)=>i?[arrow(),p]:[p]))
  $('#crumb').title=name
  drawFiles();stats();persist()
 }
@@ -146,7 +152,7 @@ function drawFiles(){
    b.className='file'+(path===model.active?' active':'')
    b.style.paddingLeft=8+depth*14+'px'
    b.style.setProperty('--tint',f?({html:'#ff9569',css:'#7bcaff',js:'#ffe37c',py:'#afabff',sql:'#7ae2be'})[f.lang]||'var(--accent)':'var(--muted)')
-   b.innerHTML=(f?icon('file-code-2'):(folded.has(path)?'› ':'⌄ ')+icon('folder-open'))+'<span></span>'
+   b.innerHTML=(f?icon('file-code-2'):(icon(folded.has(path)?'right':'down'))+icon('folder-open'))+'<span></span>'
    b.querySelector('span').textContent=part;b.title=path;b.dataset.path=path
    b.onclick=()=>{
     if(f){openFile(path);document.body.classList.remove('drawer')}
@@ -184,13 +190,7 @@ $('#sidebar').onclick=()=>{
  document.body.classList.toggle(mobile()?'drawer':'collapsed')
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('aside,#sidebar,dialog'))document.body.classList.remove('drawer')})
-$('#remove').onclick=()=>{
- if(!confirm('Delete '+model.active+' from this browser?'))return
- sessions.get(current())?.dispose();sessions.delete(current());model.files=model.files.filter(f=>f.name!==model.active)
- model.tabs=model.tabs.filter(t=>t!==model.active)
- if(!model.files.length)model.files.push({name:'untitled.js',lang:'js',body:''})
- openFile(model.tabs.at(-1)||model.files[0].name)
-}
+$('#remove').onclick=()=>guard(()=>removePath(model.active))()
 function download(blob,name){
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
@@ -207,7 +207,8 @@ $('#import').onchange=async e=>{
   if(source.size>1500000){alert('Choose a text file under 1.5 MB.');continue}
   let name=source.name
   while(paths().some(p=>inside(p,name)))name='copy-'+name
-  model.files.push({name,lang:infer(name),body:await source.text()})
+  let body;try{body=new TextDecoder('utf-8',{fatal:true}).decode(await source.arrayBuffer());if(body.includes('\0'))throw Error('Choose UTF-8 text files.');await createOnDisk(name,false,body)}catch(err){alert(err.message);continue}
+  model.files.push({name,lang:infer(name),body})
   openFile(name)
  }
  e.target.value='';document.body.classList.remove('drawer')

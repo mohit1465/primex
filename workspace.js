@@ -43,7 +43,7 @@ function inline(path,kind){
  if(row&&rename)row.replaceWith(input);else if(row)row.after(input);else $('#tree').prepend(input)
  input.focus();input.select()
  input.onblur=()=>{if(input.isConnected)drawFiles()}
- input.onkeydown=e=>{
+ input.onkeydown=async e=>{
   if(e.key==='Escape')return input.blur()
   if(e.key!=='Enter')return
   const name=(rename?parentOf(path):path?path+'/':'')+input.value.trim()
@@ -52,7 +52,10 @@ function inline(path,kind){
   if(name.split('/').some(v=>!v||['.','..'].includes(v)||/[\\:*?"<>|]/.test(v))||other.some(p=>inside(p,name)||file(p)&&inside(name,p))||rename&&inside(name,path)){
    input.setCustomValidity('Enter a unique file or folder path.');input.reportValidity();return
   }
-  input.onblur=null
+  if(input.readOnly)return
+  input.onblur=null;input.readOnly=true
+  try{if(rename)await renameDisk(path,name);else await createOnDisk(name,dir)}
+  catch(err){alert(err.message);drawFiles();return}
   if(rename){
    const change=p=>inside(p,path)?name+p.slice(path.length):p
    for(const f of model.files.filter(f=>inside(f.name,path))){
@@ -68,33 +71,28 @@ function inline(path,kind){
 }
 function treeMenu(path,f){
  const d=f?parentOf(path).slice(0,-1):path
- choose(path,{'New file':()=>inline(d,'file'),'New folder':()=>inline(d,'folder'),'Rename':()=>inline(path,'rename'),...(f?{'Delete browser copy':()=>{openFile(path);$('#remove').click()}}:{})})
+ choose(path,{'New file':()=>inline(d,'file'),'New folder':()=>inline(d,'folder'),'Rename':()=>inline(path,'rename'),'Delete':guard(()=>removePath(path))})
 }
 $('#add').onclick=()=>inline('','file')
 $('#folder').onclick=()=>inline('','folder')
 $('#rename').onclick=()=>inline(model.active,'rename')
-const roots=new Map()
+
 const excluded=name=>['node_modules','dist','build','vendor','target','__pycache__'].includes(name)||name.startsWith('.')
 async function importRoot(name,entries,handle){
- let root=name,i=1
- while(paths().some(p=>inside(p,root)))root=name+'-'+(++i)
- const batch=[],dirs=[root]
+ const batch=[],dirs=[]
  let bytes=0,skipped=0
  for await(const [path,entry] of entries){
   if(path.split('/').some(excluded))continue
-  if(entry.kind==='directory'){dirs.push(root+'/'+path);continue}
-  if(!/\.(html?|css|js|ts|mjs|json|md|txt|svg|c|cc|cpp|cxx|h|hpp|java|kt|py|jsx|cs|rs|rb|go|php|xml|ya?ml|scss|sql|lua|sh|swift|dart|ps1|r|pl)$/i.test(path)){skipped++;continue}
+  if(entry.kind==='directory'){dirs.push(path);continue}
+
   const source=entry.getFile?await entry.getFile():entry
-  if(bytes+source.size>2000000||batch.length>=400){skipped++;continue}
-  const body=await source.text()
+  if(source.size>2000000||bytes+source.size>20000000||batch.length>=1500){skipped++;continue}
+  let body;try{body=new TextDecoder('utf-8',{fatal:true}).decode(await source.arrayBuffer())}catch{skipped++;continue}
   if(body.includes('\0'))continue
-  bytes+=source.size;batch.push({name:root+'/'+path,body,lang:infer(path)})
+  bytes+=source.size;batch.push({name:path,body,lang:infer(path)})
  }
- model.dirs.push(...dirs);model.files.push(...batch)
- if(handle)roots.set(root,handle)
- batch.filter(f=>['js','ts'].includes(f.lang)).forEach(session)
- openFile(batch.find(f=>f.name===root+'/index.html')?.name||batch[0]?.name||model.active)
- if(skipped)alert(skipped+' unsupported or oversized files skipped. Import limit per folder is 400 text files or 2 MB.')
+ activate(name,handle,batch,dirs)
+ if(skipped)alert(skipped+' unsupported or oversized files skipped. Import limit per folder is 1,500 text files, 2 MB each or 20 MB total.')
 }
 async function* walk(dir,prefix=''){
  for await(const entry of dir.values()){
@@ -104,8 +102,8 @@ async function* walk(dir,prefix=''){
  }
 }
 $('#local').onclick=async()=>{
- if(!window.showDirectoryPicker)return $('#directory').click()
- try{const h=await showDirectoryPicker();await importRoot(h.name,walk(h),h)}
+ if(!window.showDirectoryPicker){alert('This browser opens a copy. Use desktop Chrome or Edge for direct disk updates.');return $('#directory').click()}
+ try{const h=await showDirectoryPicker({mode:'readwrite'});await importRoot(h.name,walk(h),h)}
  catch(e){if(e.name!=='AbortError')alert(e.message)}
 }
 $('#directory').onchange=async e=>{
@@ -114,15 +112,12 @@ $('#directory').onchange=async e=>{
  e.target.value=''
 }
 async function saveDisk(){
+ if(!current())return
+ if(project?.handle){try{await saveCurrent(current())}catch(e){alert(e.message)}return}
  const f=current(),parts=f.name.split('/'),name=parts.pop()
- let dir=roots.get(parts.shift())
  try{
   let h
-  if(dir){
-   if(!confirm('Write '+f.name+' to your computer? This replaces any existing file at that path.'))return
-   for(const part of parts)dir=await dir.getDirectoryHandle(part,{create:true})
-   h=await dir.getFileHandle(name,{create:true})
-  }else if(window.showSaveFilePicker)h=await showSaveFilePicker({suggestedName:name})
+  if(window.showSaveFilePicker)h=await showSaveFilePicker({suggestedName:name})
   else return downloadFile()
   const w=await h.createWritable();await w.write(f.body);await w.close();$('#saveState').textContent='Saved to disk'
  }catch(e){if(e.name!=='AbortError')alert(e.message)}

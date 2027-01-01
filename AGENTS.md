@@ -20,3 +20,8 @@ Keep the app static under GitHub Pages /primex/ with relative URLs, no self-mana
 ## Meeting and motion preferences
 
 Keep the desktop header full width. The right sidebar runs from below it to the bottom. Group mic and camera on the left, with other controls on the right. Use pill.js for multi-choice pill groups, with a sliding, stretching selected surface and reduced-motion fallback. Keep presentation, webcam, and microphone controls independent. Personal captions must include speaker labels and remain usable with the viewer muted.
+
+## Publishing and source control
+
+Publish approved PrimeX website updates to mohit1465/primex on main. This is separate from editor users saving their own work. PrimeX Code must use the individual user’s chosen GitHub account, repository and branch for confirmed commits. Never use the website repository as a default target.
+
