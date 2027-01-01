@@ -130,10 +130,11 @@ window.primePicker=function(options,apply){
  for(const c of [...new Set([...recent,'#d4fb51','#ffe483','#ffac98','#bda9ff','#94dcff','#8ce4bf','#fafaf5','#292c2a'])].slice(0,8)){
   const b=document.createElement('button');b.title=c;b.style.background=c;b.onclick=()=>{active.color=c;sync(true)};q('.pxRecent').append(b)
  }
+ q('.primary').hidden=!!options.preview
  q('.primary').textContent=options.label||'Apply'
  q('.primary').onclick=()=>close(true)
  if(window.EyeDropper){
-  const b=document.createElement('button');b.textContent='Sample'
+  const b=document.createElement('button');b.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6 4-4a3 3 0 0 1 4 4l-4 4m-7-5 8 8m-6-6L3 17l-1 5 5-1 10-10"/></svg>Sample'
   b.onclick=async()=>{try{const c=await new EyeDropper().open();active.color=c.sRGBHex;sync(true)}catch{}}
   q('.pxHeading strong').after(b)
  }

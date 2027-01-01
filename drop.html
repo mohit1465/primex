@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PrimeX Drop</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="primex.css"><link rel="stylesheet" href="drop.css">
+<body><header><a class="brand" href="./"><span class="mark"></span>PrimeX Drop</a><button id="help" class="round" title="How it works">?</button></header>
+<main><nav><button class="active" id="send">Send</button><button id="receive">Receive</button></nav>
+<div class="workspace">
+<section id="compose">
+<h1>Send to another device</h1>
+<button id="zone"><span class="orbit"><img src="plane.svg" alt=""></span><strong>Drop files here</strong><span>or click to browse</span></button>
+<input type="file" multiple hidden id="files"><input type="file" webkitdirectory hidden id="folder">
+<div class="bar" id="add"><button id="browse">Files</button><button id="dir">Folder</button><button id="note">Note</button></div>
+<div id="queue"></div>
+</section>
+<section id="pair"><h2>Transfer</h2><div id="empty"><div class="steps"><b>1</b> Add files or paste a screenshot</div><div class="steps"><b>2</b> Share a code, QR or link</div><div class="steps"><b>3</b> Match numbers and confirm</div></div>
+<div id="invite" hidden><div id="qr"></div><strong id="digits"></strong><div class="bar"><button id="copy">Copy link</button><button id="share">Share</button></div></div>
+<button id="start" class="primary" disabled>Create transfer</button>
+</section>
+<section id="join" hidden><h1>Receive a drop</h1><form><label>Enter the sender’s code or link<input id="code" placeholder="0000 0000" autocomplete="off" required></label><button class="primary">Connect</button></form><button class="primary" id="bundle" hidden>Save all as ZIP</button><div id="incoming"></div><button class="primary" id="accept" hidden>Accept files</button></section>
+</div>
+<footer><button id="pause" hidden>Pause</button><p role="status" id="status">Direct transfer · Keep both tabs open until delivery.</p><progress hidden max="1"></progress><button id="reset" hidden>Cancel transfer</button></footer></main>
+<dialog id="guide"><h2>How Drop works</h2><p>Add files, a folder or a note. Send the link privately, or scan the QR with another device’s camera. You can also enter the eight digits under Receive.</p><p>Anyone with the code can request the files. Confirm the matching number on both screens before sending. The code expires after ten minutes.</p><p>PeerJS helps connect the browsers. Files travel directly over WebRTC. Some networks block direct connections. Keep both tabs awake and save received files before leaving.</p><form method="dialog"><button class="primary">Got it</button></form></dialog>
+<dialog id="writer"><form><h2>New note</h2><textarea maxlength="50000" placeholder="Paste a link or write a message" required></textarea><div class="bar"><button type="button" id="discard">Cancel</button><button class="primary">Add note</button></div></form></dialog>
+<script src="peerjs.min.js"></script><script src="drop-qr.js"></script><script src="drop-zip.js"></script><script src="drop.js"></script><script src="pill.js"></script></body></html>

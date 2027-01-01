@@ -273,3 +273,7 @@ body:has(.compactPicker) aside{visibility:hidden}
  #side button{min-width:calc((100vw - 123px)/6);width:calc((100vw - 123px)/6)}
  #side button svg{width:17px}
 }
+
+.inspectorFoot{margin-top:auto}
+.choiceBtn svg:last-child{margin-left:auto}
+.choicePop button[aria-checked=false] svg:not(:first-child){visibility:visible}

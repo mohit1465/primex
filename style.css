@@ -125,3 +125,5 @@ article:not(.featured) a{width:100%}
  time:before{margin-right:6px}
  .featured{--art:208px}
 }
+
+.dropArt{position:absolute;top:calc(var(--art)*.56);left:50%;width:calc(var(--art)*.8);transform:translate(-50%,-50%);transition:transform .4s var(--ease)}.dropCard:hover .dropArt{transform:translate(-46%,-54%)}.dropCard .camera svg{fill:none;stroke-width:2}

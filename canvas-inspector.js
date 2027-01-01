@@ -55,7 +55,7 @@ function option(parent,label,key,o,initial,values=choices[key],shared=false){
     patch(changes,shared)
     document.querySelector('.choiceBtn[data-key="'+key+'"]')?.focus({preventScroll:true})
    })
-   item.append(value)
+   if(['layout','cross','justify','pinX','pinY'].includes(key)&&glyph[value])item.insertAdjacentHTML('beforeend',icon('layout'+value));item.append(value)
    item.setAttribute('role','menuitemradio');item.setAttribute('aria-checked',String(value===selectedValue))
    if(key==='font')item.style.fontFamily=value
    pop.append(item)
@@ -77,7 +77,13 @@ function option(parent,label,key,o,initial,values=choices[key],shared=false){
   }
  })
  b.className='choiceBtn';b.dataset.key=key;b.setAttribute('aria-haspopup','menu');b.setAttribute('aria-expanded','false')
- b.prepend(selectedValue);b.title=label+' · '+selectedValue;field.append(b)
+ const glyph={Free:'frame',Horizontal:'arrow-right',Vertical:'arrow-right',Start:'leftEdge',Center:'midEdge',End:'rightEdge','Space between':'distribute'}
+ if(['layout','cross','justify','pinX','pinY'].includes(key)){
+  const vertical=key==='pinY'||key==='cross'&&o.layout==='Horizontal'||key==='justify'&&o.layout==='Vertical'
+  for(const value of values)if(glyph[value])icons['layout'+value]= '<g transform="rotate('+((value==='Vertical'||vertical)?90:0)+' 12 12)">'+icons[glyph[value]]+'</g>'
+  if(glyph[selectedValue])b.insertAdjacentHTML('afterbegin',icon('layout'+selectedValue))
+ }
+ b.lastElementChild.before(selectedValue);b.title=label+' · '+selectedValue;field.append(b)
 }
 function alignSelection(key,index){
  const size=key==='x'?'w':'h'
@@ -115,7 +121,7 @@ function properties(os,o){
  header.insertBefore(actions,header.querySelector('#collapseProps,#close'))
  const lock=os.every(a=>a.locked)
  if(!lock)actions.append(button('Bring to front','front',()=>patch({z:++zIndex})),button('Send to back','back',()=>patch({z:Math.min(...all().map(a=>a.z))-1})))
- actions.append(button(lock?'Unlock':'Lock',lock?'lock-open':'lock',()=>edit(()=>os.forEach(a=>a.locked=!lock))))
+ actions.append(button(lock?'Unlock':'Lock',lock?'lock':'lock-open',()=>edit(()=>os.forEach(a=>a.locked=!lock))))
  const foot=block(container,'inspectorFoot')
  const grouped=o.group&&os.every(a=>a.group===o.group)
  if(!lock){
