@@ -60,3 +60,12 @@ Source control → Connect GitHub uses a personal fine-grained token held in mem
 
 The sample workspace provides local Git staging, commits, branch switching and historical file diffs in IndexedDB, separate from laptop Git. Commit before switching. The test explorer runs standalone .test.js, .spec.js and TypeScript equivalents. Use console.assert or throw to fail. F5 starts the ES5 JavaScript step debugger with gutter breakpoints. The workspace terminal (Ctrl + backtick) accepts help, ls, cat, run, open, test, tasks and git. Browser tasks use tasks.json with {"tasks":[{"label":"Run hello","file":"hello.py"}]}. Native shell commands and desktop extensions are unavailable. Profiles are device-local.
 
+
+## PrimeX Canvas
+
+Open canvas.html from the dashboard. The first board is an editable Launch plan. Use the title menu to start, switch, duplicate or export boards. IndexedDB holds local board copies. Keep project JSON backups for other browsers and devices. PNG and PDF flatten the artwork. SVG preserves vector shapes and embeds imported pictures.
+
+Use Space + drag to pan, wheel or pinch to zoom, Shift + drag for box selection and double-click or double-tap for labels. Ctrl or Cmd + F finds objects. Draw connectors from one shape to another. Properties contains alignment, grouping, locking and component creation. Duplicate a component to share color, corner and typography settings. Use the star on a sticky note to vote. The presentation button visits frames in layer order or fits the board if no frames exist.
+
+Share → Start live session → Copy invitation link. Keep the host tab open. Anyone with this link can edit, so share it privately. Connected peers exchange board objects, cursor positions and timers through WebRTC with public PeerJS signaling and STUN. Live previews expire. Simultaneous edits of one object may overwrite each other. There is no persistent room service or TURN relay. Networks that block direct connections may prevent collaboration. Click the microphone to join optional voice chat. Open Meet from a live session to join the same separate PrimeX Meet room as other participants.
+

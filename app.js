@@ -23,7 +23,7 @@ function dashboard(){
  function render(){
   document.querySelectorAll('nav button').forEach((button,index)=>button.setAttribute('aria-pressed',String(index===tab)))
   $('#theme').innerHTML=icon(state.dark?'sun':'moon')
-  let list=[{name:'PrimeX Meet',id:'meet',url:'meet.html',desc:'Host or join a video meeting.'},{name:'PrimeX Code',id:'code',url:'code.html',desc:'Write, run and preview code.'},...state.links]
+  let list=[{name:'PrimeX Meet',id:'meet',url:'meet.html',desc:'Host or join a video meeting.'},{name:'PrimeX Code',id:'code',url:'code.html',desc:'Write, run and preview code.'},{name:'PrimeX Canvas',id:'canvas',url:'canvas.html',desc:'Sketch, map ideas and collaborate live.'},...state.links]
   if(tab===1)list=list.filter(t=>state.stars.includes(t.id))
   if(tab===2)list=state.recent.map(id=>list.find(t=>t.id===id)).filter(Boolean)
   list=list.filter(t=>(t.name+' '+t.desc).toLowerCase().includes(search.value.trim().toLowerCase()))
@@ -47,7 +47,7 @@ function dashboard(){
     state.stars=star?state.stars.filter(id=>id!==t.id):[...state.stars,t.id]
     save();render();grid.children[list.indexOf(t)]?.querySelector('button').focus()
    }
-   if(!meet&&!code){
+   if(!meet&&!code&&t.id!=='canvas'){
     const remove=document.createElement('button')
     remove.innerHTML=icon('trash-2');remove.setAttribute('aria-label','Remove '+t.name)
     remove.onclick=()=>{
@@ -57,6 +57,14 @@ function dashboard(){
      save();render()
     }
     card.insertBefore(remove,button)
+   }
+   if(t.id==='canvas'){
+    card.className='featured canvasCard'
+    el('.shortcut').className='camera'
+    el('.camera').innerHTML=icon('layers')
+    el('a').innerHTML='Open Canvas'+icon('arrow-up-right')
+    el('a').className='primary'
+    card.insertAdjacentHTML('afterbegin','<div class="canvasArt" aria-hidden="true"><i></i><i></i><i></i>'+icon('mouse-pointer-2')+'</div>')
    }
    if(code){
     card.className='featured codeCard'

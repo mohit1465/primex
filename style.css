@@ -59,3 +59,16 @@ article:not(.featured) a{width:100%;padding:8px}
 .codeCard .camera svg{fill:none;stroke-width:2.2}
 .codeArt{position:absolute;right:8%;transform:rotate(-14deg);font:800 clamp(86px,15vw,205px)/1 Inter,sans-serif;letter-spacing:-.13em;color:var(--lime);text-shadow:0 2px #8ca73a,0 5px #1a2308,0 7px #7a9222,0 10px #172008,0 12px #556d15,0 15px #151b09,0 17px #485b15,0 20px #111508;z-index:-1}
 @media(max-width:760px){.codeArt{top:13%;right:25%;font-size:124px}}
+
+.canvasCard{background:radial-gradient(ellipse at 75% 115%,#404056,transparent 65%),#1c1b20}
+.canvasCard .camera svg{fill:none}
+.canvasArt{position:absolute;right:22%;top:47%;z-index:-1}
+.canvasArt i{position:absolute;width:clamp(112px,15vw,180px);aspect-ratio:1;transform:translate(-85%,-55%) rotate(-16deg);background:#bda9ff;border-radius:12px;box-shadow:0 10px 26px #0004,inset 0 -4px #0001;transition:transform .35s var(--ease)}
+.canvasArt i:nth-child(2){background:#ffe483;transform:translate(-20%,-46%) rotate(15deg)}
+.canvasArt i:nth-child(3){background:var(--lime);transform:translate(-52%,-36%) rotate(-4deg)}
+.canvasArt i:last-of-type:before{content:"";position:absolute;inset:22%;background:repeating-linear-gradient(#24291e 0 6%,transparent 6% 26%);border-radius:4px}
+.canvasArt svg{position:absolute;width:58px;height:58px;fill:#11120f;stroke:white;stroke-width:1.2;transform:translate(62%,70%)}
+.canvasCard:hover i:nth-child(3){transform:translate(-52%,-42%) rotate(2deg)}
+.featured .primary:hover{color:var(--ink)}
+@media(max-width:760px){.canvasArt{top:20%;right:48%}.canvasArt i{width:92px}.canvasArt svg{width:40px;height:40px}.canvasCard p{max-width:260px}}
+

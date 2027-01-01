@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PrimeX Canvas</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="primex.css"><link rel="stylesheet" href="canvas.css">
+<body>
+<svg id="stage" xmlns="http://www.w3.org/2000/svg" role="application" aria-label="Canvas. Drag to create or move objects. Space and drag to pan."><g id="world"></g></svg>
+<header>
+<div class="bar glass" id="project"><a href="./" class="brand" title="PrimeX dashboard"><span class="mark"></span><span>PrimeX Canvas</span></a><button id="projectMenu"><span id="title">Untitled</span><i data-icon="chevron-down"></i></button></div>
+<div class="bar glass" id="right"><div id="members"></div><button data-act="mic" data-icon="mic-off" title="Voice chat"></button><button data-act="meet" data-icon="video" title="Open Meet"></button><button data-act="present" data-icon="play" title="Present frames"></button><button class="primary" data-act="share"><i data-icon="users"></i>Share</button></div>
+</header>
+<div class="bar glass" id="side"><button data-act="layers" title="Layers" data-icon="layers"></button><button data-act="templates" title="Templates" data-icon="layout-grid"></button><button data-act="comments" title="Comments" data-icon="message-square"></button><button data-act="timer" title="Timer" data-icon="timer"></button></div>
+<div class="bar glass" id="history"><button data-act="undo" title="Undo" data-icon="undo-2"></button><button data-act="redo" title="Redo" data-icon="redo-2"></button></div>
+<div class="bar glass" id="zoom"><button data-act="out" title="Zoom out" data-icon="minus"></button><button data-act="fit" title="Fit board" id="percent">100%</button><button data-act="in" title="Zoom in" data-icon="plus"></button></div>
+<div class="bar glass" id="context" hidden></div>
+<nav id="dock" class="glass" aria-label="Drawing tools"></nav>
+<aside class="glass" hidden><div class="bar"><h2></h2><button id="close" title="Close" data-icon="x"></button></div><section></section></aside>
+<div class="bar glass" hidden id="slides"><button data-act="prev" title="Previous" data-icon="arrow-right"></button><span></span><button data-act="next" title="Next" data-icon="arrow-right"></button><button data-act="exit" title="Exit presentation" data-icon="x"></button></div>
+<button id="countdown" class="glass" hidden data-act="timer"></button>
+<dialog><form><h2></h2><textarea maxlength="3000" required></textarea><div class="bar"><button type="button" id="cancel">Cancel</button><button class="primary">Done</button></div></form></dialog>
+<input type="file" id="imageFile" accept="image/png,image/jpeg,image/webp" hidden><input type="file" id="jsonFile" accept=".json,.primex" hidden>
+<output hidden role="status"></output>
+<script src="icons.js"></script><script src="peerjs.min.js"></script><script src="canvas.js"></script><script src="canvas-tools.js"></script><script src="canvas-live.js"></script><script src="pill.js"></script></body></html>
