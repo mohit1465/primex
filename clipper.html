@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PrimeX Clipper</title>
+<link rel="stylesheet" href="primex.css"><link rel="stylesheet" href="toast.css"><link rel="stylesheet" href="clipper.css">
+<body>
+<header><a class="brand" href="./"><i class="mark"></i>PrimeX Clipper</a><span id="filename"></span><button id="swap" hidden>Replace video</button><button id="results" hidden>Clips</button></header>
+<input type="file" id="file" hidden accept="video/*">
+<section id="landing"><div><h1>Clip your video</h1><p>Drop a video to split it into reels, trim a scene or pick several highlights.</p><button class="primary" id="open">Choose video</button><small>Processed on this device</small></div><div class="film" aria-hidden="true"><i>01</i><i>02</i><i>03</i></div></section>
+<main hidden>
+<section id="studio"><div id="stage"><canvas></canvas></div>
+<div id="timeline"><div id="ticks"></div><input type="range" id="scrub" aria-label="Seek" min="0" step=".001" value="0"></div>
+<footer><button id="back">−5 s</button><button class="round primary" id="play" aria-label="Play">▶</button><button id="next">+5 s</button><output></output><button id="full" aria-label="Full screen">⛶</button></footer></section>
+<aside><nav><button class="active">Clips</button><button>Frame</button><button>Export</button></nav>
+<div id="options"><div id="split"></div><div id="frame" hidden></div><div id="export" hidden></div></div>
+<div id="submit"></div></aside></main>
+<dialog></dialog><video hidden playsinline preload="auto"></video>
+<script src="icons.js"></script><script src="pill.js"></script><script src="toast.js"></script><script src="editor/jszip.min.js"></script><script src="clips.js"></script><script src="clipper.js"></script></body></html>

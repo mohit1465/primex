@@ -14,8 +14,8 @@ function paintTitle({title,size,width}){
  print();ctx.restore()
 }
 function clipsMenu(){
- dialog('Batch clips')
- const form=el('div',modal);form.className='batch'
+ let form=$('#split')
+
  function field(p,label,value,type='number'){
  const l=el('label',p,label),list=Array.isArray(value),n=el(list?'select':'input',l)
  if(list)value.forEach(v=>el('option',n,v))
@@ -26,30 +26,40 @@ function clipsMenu(){
  const mode=field(form,'Mode',['Split','Size','Ranges','Trim','Uncut'])
  const opts=el('div',form),seconds=field(opts,'Seconds',30),skip=field(opts,'Skip tail under 2s',true,'checkbox')
  const presets=row(opts)
- for(const v of [15,30,60,90])btn(presets,String(v),null,()=>seconds.value=v)
+ for(const v of [15,30,60,90])btn(presets,String(v),null,()=>{seconds.value=v;update()})
  const mb=field(form,'Maximum MB',25)
  const ranges=el('div',form)
  function range(start,end){
- const r=row(ranges)
+ const r=row(ranges);r.classList.add("rangeRow")
  field(r,'In · sec',start);field(r,'Out · sec',end)
- btn(r,'Remove range','x',()=>r.remove())
+ btn(r,'Set in',null,()=>{r.querySelector('input').value=t.toFixed(3);update()})
+ btn(r,'Set out',null,()=>{r.querySelectorAll('input')[1].value=t.toFixed(3);update()})
+ btn(r,'Remove range','x',()=>{r.remove();update()})
  }
  range(0,duration)
- const more=btn(form,'Add range at playhead','plus',()=>range(t,duration),true)
+ const more=btn(form,'Add range at playhead','plus',()=>{range(t,duration);update()},true)
  mode.onchange=()=>{
  opts.hidden=mode.value!=='Split';mb.parentElement.hidden=mode.value!=='Size'
  ranges.hidden=!['Ranges','Trim'].includes(mode.value);more.hidden=mode.value!=='Ranges'
  ranges.classList.toggle('trim',mode.value==='Trim')
  };mode.onchange()
+ form=$('#frame')
+ const ratio=field(form,'Aspect ratio',['Original','9:16','16:9','1:1','4:5','4:3','21:9'])
+ const fit=field(form,'Framing',['Fill crop','Blur','Pad','Stretch'])
+ const focus=field(form,'Crop focus %',50,'range'),blur=field(form,'Blur',20,'range'),dim=field(form,'Dim %',40,'range'),bg=field(form,'Background','#101110','color')
  const caption=field(form,'Top caption','','text')
  let r=row(form)
  const size=field(r,'Size %',5),width=field(r,'Width %',88)
- const parts=field(form,'Number parts',true,'checkbox'),use=field(form,'Use caption as filename',false,'checkbox')
+ const parts=field(form,'Number parts',true,'checkbox')
+ form=$('#export')
+ const original=el('a',form,'Download original · no edits');original.href=source.src;original.download=file.name
+ const use=field(form,'Use caption as filename',false,'checkbox')
  const prefix=field(form,'Filename prefix','clip_','text')
  r=row(form)
  const audio=field(r,'Audio',['Keep','Fade','Mute']),speed=field(r,'Speed',['1','0.5','1.25','1.5','2'])
+ Object.assign(ui,{ratio,fit,focus,blur,dim,bg,caption,size,width,parts,speed,audio,mode,ranges,seconds,skip})
  const formats=['webm','mp4','quicktime'].filter(f=>window.MediaRecorder?.isTypeSupported('video/'+f))
- if(!formats.length)return el('p',form,'Video recording unavailable in this browser.')
+ if(!formats.length)return el('p',$('#submit'),'Video recording unavailable in this browser.')
  r=row(form)
  const fmt=field(r,'Format',formats),quality=field(r,'Quality',['Balanced','Studio','Compact'])
  const res=field(form,'Short edge',['720','Canvas','480','1080','1440','2160'])
@@ -59,7 +69,8 @@ function clipsMenu(){
  try{folder=await showDirectoryPicker({mode:'readwrite'});b.textContent=folder.name}catch{pxToast('Folder unchanged')}
  })
  el('p',form,'Keep this tab visible. Clips render at playback speed. Size mode retries shorter cuts if needed.')
- btn(form,'Render clips',null,()=>{
+ btn($('#submit'),'Create clips',null,()=>{
+ if(!duration)return
  const jobs=[],rate=({Balanced:6,Studio:12,Compact:2})[quality.value]*1e6
  const cap=mode.value==='Size'?+mb.value*1e6:Infinity
  if(cap<100000||+size.value<=0||+size.value>50||+width.value<=0||+width.value>100)return pxToast('Check size, width and MB values')
@@ -82,6 +93,7 @@ function clipsMenu(){
  }).className='primary'
 }
 async function renderBatch(jobs,o){
+ pause();modal.showModal()
  const old=t,W=cv.width,H=cv.height,files=[]
  let stopped=false,stream,failure
  modal.replaceChildren()
@@ -90,18 +102,18 @@ async function renderBatch(jobs,o){
  modal.oncancel=e=>{e.preventDefault();stopped=true;pause();if(rec?.state==='recording')rec.stop()}
  btn(modal,'Cancel',null,modal.oncancel)
  try{
- await ac.resume();pick=false
+ await ac.resume()
  if(o.res){const k=o.res/Math.min(W,H);cv.width=2*Math.round(W*k/2);cv.height=2*Math.round(H*k/2)}
  while(jobs.length&&!stopped){
  const [start,end,retry]=jobs.shift(),i=files.length+1
  heading.textContent='Rendering '+i+' of '+(i+jobs.length)
  const title=o.caption+(o.parts&&o.caption?' (Part '+i+')':'')
  clip={...o,start,end,title};seek(start)
- await Promise.all([...media.values()].filter(m=>m.node.seeking).map(m=>new Promise(resolve=>{m.node.addEventListener('seeked',resolve,{once:true});setTimeout(resolve,2000)})))
+ if(source.seeking)await new Promise(ok=>{source.addEventListener("seeked",ok,{once:true});setTimeout(ok,2500)})
  if(stopped)break
  draw()
  stream=cv.captureStream(30)
- if(o.audio!=='Mute'&&project.items.some(a=>media.get(a.id)?.gain&&!a.muted&&!a.hidden))stream.addTrack(mix.stream.getAudioTracks()[0].clone())
+ if(o.audio!=='Mute')stream.addTrack(mix.stream.getAudioTracks()[0].clone())
  const blob=await new Promise((resolve,reject)=>{
  const chunks=[]
  rec=new MediaRecorder(stream,{mimeType:o.type,videoBitsPerSecond:o.rate})
@@ -130,14 +142,15 @@ async function renderBatch(jobs,o){
  }catch(e){failure=e.message==='File exists'?'File already exists. Choose another prefix.':'Export interrupted. Try WebM or a lower resolution.'}
  finally{
  pause();rec=null;clip=null;modal.oncancel=null;stream?.getTracks().forEach(tr=>tr.stop())
- cv.width=W;cv.height=H;seek(old)
+ cv.width=W;cv.height=H;seek(old);update()
  }
  if(!files.length){modal.close();return pxToast(failure||'Export cancelled')}
+ $('#results').hidden=false
  dialog('Clips · '+files.length)
  if(failure)el('p',modal,failure)
  const video=el('video',modal);video.controls=true;video.playsInline=true
- const urls=[]
- modal.onclose=()=>{video.pause();urls.forEach(u=>URL.revokeObjectURL(u));modal.onclose=null}
+ savedUrls.forEach(u=>URL.revokeObjectURL(u));const urls=savedUrls=[]
+ modal.onclose=()=>{video.pause()}
  function link(blob,name){
  const a=el('a',modal,name);a.href=URL.createObjectURL(blob);urls.push(a.href);a.download=name;return a
  }
