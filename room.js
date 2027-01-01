@@ -1,22 +1,7 @@
 // Shared room chrome. The setup dialog stays modal before a call.
-const rail=$('aside'), notice=$('#notice')
-let anchor, toastTimer, hideTimer, raised=false
-function dismissToast(){
- clearTimeout(toastTimer)
- notice.classList.add('exit')
- hideTimer=setTimeout(()=>notice.hidden=true,220)
-}
-function toast(text){
- clearTimeout(toastTimer);clearTimeout(hideTimer)
- notice.hidden=true
- if(!text)return
- notice.classList.remove('exit')
- $('#notice span').textContent=text
- void notice.offsetWidth
- notice.hidden=false
- toastTimer=setTimeout(dismissToast,5000)
-}
-$('#cancelToast').onclick=dismissToast
+const rail=$('aside')
+let anchor,raised=false
+const toast=pxToast
 
 function positionMenu(){
  if(!anchor||!panel.open||stage.hidden)return
@@ -344,4 +329,3 @@ function resetRoom(){
  $('#entries').replaceChildren()
  $('#export').disabled=true
 }
-

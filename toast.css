@@ -1,0 +1,7 @@
+.pxToast{position:fixed;inset:max(14px,env(safe-area-inset-top)) auto auto 50%;translate:-50% 0;margin:0;z-index:99999;display:flex;align-items:center;gap:16px;width:max-content;max-width:min(94vw,500px);padding:7px 8px 7px 18px;border-radius:26px;border:1px solid #ffffff24;background:#282a26f5;color:white;box-shadow:0 8px 28px #0003;font:500 14px/1.4 Inter,system-ui;overflow-wrap:anywhere;animation:pxEnter .28s ease-out}
+.pxToast.leaving{animation:pxLeave .22s ease-in forwards}
+.pxToast button[aria-label]{width:36px;height:36px;min-width:36px;min-height:36px;flex:none;padding:0;background:transparent;color:white;border:0}
+.pxToast button[aria-label] svg{width:36px;height:36px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.pxToast circle{stroke:#d4fb51;stroke-dasharray:101;transform:rotate(-90deg);transform-origin:center;animation:pxDrain 5s linear forwards}
+@keyframes pxEnter{from{transform:translateY(-130%)}}@keyframes pxLeave{to{transform:translateY(-150%)}}@keyframes pxDrain{to{stroke-dashoffset:101}}
+@media(prefers-reduced-motion:reduce){.pxToast,.pxToast.leaving,.pxToast circle{animation:none}}

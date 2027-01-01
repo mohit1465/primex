@@ -204,10 +204,10 @@ $('#archive').onclick=async()=>{
 $('#upload').onclick=()=>$('#import').click()
 $('#import').onchange=async e=>{
  for(const source of e.target.files){
-  if(source.size>1500000){alert('Choose a text file under 1.5 MB.');continue}
+  if(source.size>1500000){pxToast('Choose a text file under 1.5 MB.');continue}
   let name=source.name
   while(paths().some(p=>inside(p,name)))name='copy-'+name
-  let body;try{body=new TextDecoder('utf-8',{fatal:true}).decode(await source.arrayBuffer());if(body.includes('\0'))throw Error('Choose UTF-8 text files.');await createOnDisk(name,false,body)}catch(err){alert(err.message);continue}
+  let body;try{body=new TextDecoder('utf-8',{fatal:true}).decode(await source.arrayBuffer());if(body.includes('\0'))throw Error('Choose UTF-8 text files.');await createOnDisk(name,false,body)}catch(err){pxToast(err.message);continue}
   model.files.push({name,lang:infer(name),body})
   openFile(name)
  }
@@ -226,5 +226,3 @@ splitter.onkeydown=e=>{
  if(e.key.startsWith('Arrow')){e.preventDefault();resize(parseFloat(getComputedStyle(document.body).getPropertyValue('--pane'))+(['ArrowLeft','ArrowUp'].includes(e.key)?4:-4))}
 }
 window.addEventListener('pagehide',persist)
-
-

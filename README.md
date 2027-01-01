@@ -81,8 +81,12 @@ The shared picker provides recent swatches, hex input and screen sampling where 
 
 ## PrimeX Drop
 
-Open drop.html online on each device until Available offline appears. Senders and receivers share one workspace. Scanning discovers open tabs in the same browser profile and other discoverable online peers introduced by paired devices. It cannot enumerate arbitrary Bluetooth or LAN devices. Online pairing uses public PeerJS signaling and STUN. Pair by code, QR or link and verify device identity before accepting. A paired device can see your display name and pairing code. Turn scanning off to stop discovery.
+Open drop.html online once. Choose Install or use Add to Home Screen on iOS. Keep one primary tab per device for durable transfers.
 
-For local pairing without internet, open the cached page on both devices on the same Wi-Fi, hotspot or wired network. Choose Offline and create a QR on one device. Use Scan QR on the second and then scan its reply on the first. You can also paste the pairing text. Networks isolating clients or blocking WebRTC may prevent connections. Browser cache eviction removes offline access.
+Pair by QR or code. For discovery, open the same private phrase in Discovery room on each device within ten minutes. Anyone with that phrase can see your device name and code. Only approve devices you recognize. Auto scan tries to reconnect previously paired devices while both are open online, even across networks. It cannot measure physical distance. Offline, exchange both pairing codes on a reachable local network.
 
-Select paired devices to share files, notes or live microphone and camera tracks. Each device can send and receive simultaneously. Keep both pages open. After a disconnect, pair the same tabs again and choose Resume on both ends. Reloading or closing a tab ends its session. Save files before leaving. Up to 200 files per batch, with size limited by browser storage quota. Browsers lacking private file storage use a 256 MB memory fallback. ZIP export is for batches under 1 GB. QR generation, scanning and ZIP packaging use local qrcode-generator, jsQR and fflate.
+Send up to 200 files at once. Larger transfers depend on available browser storage. Drop keeps outgoing files until completion or removal, and received files and partial blocks locally in IndexedDB. After an interruption reopen both sides, reconnect, and resume from Transfers on both devices. No transfer runs while closed. Save received files individually or use ZIP for batches under 1 GB. Clear entries to free space. Storage eviction or clearing site data can erase recovery information.
+
+## Dashboard weather
+
+Local weather is optional. When enabled, the dashboard sends coordinates rounded to two decimal places to Open-Meteo for current conditions. The clock and time-based landscape work without location access.

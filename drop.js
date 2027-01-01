@@ -9,11 +9,12 @@ const pref=JSON.parse(localStorage.primex||'{"dark":true,"stars":[],"recent":[],
 function theme(){document.body.classList.toggle('light',!pref.dark);$('#theme').innerHTML=icon(pref.dark?'sun':'moon')}
 theme()
 $('#theme').onclick=()=>{pref.dark=!pref.dark;localStorage.primex=JSON.stringify({...JSON.parse(localStorage.primex||JSON.stringify(pref)),dark:pref.dark});theme()}
-const uid=()=>crypto.randomUUID(),code=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000)
+const uid=()=>crypto.randomUUID()
+let code=String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000)
 let nameTag=localStorage.dropName||(/Mobile/.test(navigator.userAgent)?'Phone ':'Desktop ')+code.slice(-3)
 const sheet=$('#sheet'),body=$('#body')
-let timer,scanner
-function toast(t){const o=$('output');o.textContent=t;o.hidden=false;clearTimeout(timer);timer=setTimeout(()=>o.hidden=true,4200)}
+let scanner
+const toast=pxToast
 function stopScan(){scanner?.getTracks().forEach(t=>t.stop());scanner=null}
 function modal(title,...children){
  stopScan();$('#sheet h2').textContent=title;body.replaceChildren(...children)
@@ -34,10 +35,10 @@ function identity(){$('#identity').textContent=nameTag;$('#identity').insertAdja
 identity()
 $('#identity').onclick=()=>promptText('Device name','Name',nameTag,'Save',n=>{localStorage.dropName=nameTag=n.slice(0,25);identity();announce()})
 $('#help').onclick=()=>modal('Connecting devices',
- para('Scanning finds tabs in this browser and devices introduced by a connected peer. Pair the first device by code or QR. It cannot scan every device on Wi-Fi.'),
+ para('Scanning finds tabs in this browser and devices introduced by a connected peer. For new devices choose Auto scan and use the same private room phrase. Drop cannot list every device on Wi-Fi.'),
  para('Online pairing uses PeerJS. Anyone with your code can request a connection. Share it privately and check the device before accepting.'),
  para('For offline use, load Drop on both devices once online. Connect to the same Wi-Fi or hotspot, then exchange two offline QR codes. Some networks block direct connections.'),
- para('Select one or more paired devices to send. Files are streamed to browser storage where available. Keep both tabs open. Reconnect the same tabs to resume. Save received files before closing.'),
+ para('Select one or more paired devices to send. Files are streamed to browser storage where available. Transfer history and pending files stay on this device until cleared. Reconnect and choose Resume to continue.'),
  para('Audio and video go to the selected devices. Each viewer must accept. Stop sharing before changing recipients.'))
 function qr(text){
  const q=qrcode(0,'L');q.addData(text);q.make()

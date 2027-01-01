@@ -55,7 +55,7 @@ function inline(path,kind){
   if(input.readOnly)return
   input.onblur=null;input.readOnly=true
   try{if(rename)await renameDisk(path,name);else await createOnDisk(name,dir)}
-  catch(err){alert(err.message);drawFiles();return}
+  catch(err){pxToast(err.message);drawFiles();return}
   if(rename){
    const change=p=>inside(p,path)?name+p.slice(path.length):p
    for(const f of model.files.filter(f=>inside(f.name,path))){
@@ -92,7 +92,7 @@ async function importRoot(name,entries,handle){
   bytes+=source.size;batch.push({name:path,body,lang:infer(path)})
  }
  activate(name,handle,batch,dirs)
- if(skipped)alert(skipped+' unsupported or oversized files skipped. Import limit per folder is 1,500 text files, 2 MB each or 20 MB total.')
+ if(skipped)pxToast(skipped+' unsupported or oversized files skipped. Import limit per folder is 1,500 text files, 2 MB each or 20 MB total.')
 }
 async function* walk(dir,prefix=''){
  for await(const entry of dir.values()){
@@ -102,9 +102,9 @@ async function* walk(dir,prefix=''){
  }
 }
 $('#local').onclick=async()=>{
- if(!window.showDirectoryPicker){alert('This browser opens a copy. Use desktop Chrome or Edge for direct disk updates.');return $('#directory').click()}
+ if(!window.showDirectoryPicker){pxToast('This browser opens a copy. Use desktop Chrome or Edge for direct disk updates.');return $('#directory').click()}
  try{const h=await showDirectoryPicker({mode:'readwrite'});await importRoot(h.name,walk(h),h)}
- catch(e){if(e.name!=='AbortError')alert(e.message)}
+ catch(e){if(e.name!=='AbortError')pxToast(e.message)}
 }
 $('#directory').onchange=async e=>{
  const all=Array.from(e.target.files,f=>f.webkitRelativePath)
@@ -113,14 +113,14 @@ $('#directory').onchange=async e=>{
 }
 async function saveDisk(){
  if(!current())return
- if(project?.handle){try{await saveCurrent(current())}catch(e){alert(e.message)}return}
+ if(project?.handle){try{await saveCurrent(current())}catch(e){pxToast(e.message)}return}
  const f=current(),parts=f.name.split('/'),name=parts.pop()
  try{
   let h
   if(window.showSaveFilePicker)h=await showSaveFilePicker({suggestedName:name})
   else return downloadFile()
   const w=await h.createWritable();await w.write(f.body);await w.close();$('#saveState').textContent='Saved to disk'
- }catch(e){if(e.name!=='AbortError')alert(e.message)}
+ }catch(e){if(e.name!=='AbortError')pxToast(e.message)}
 }
 $('#save').setAttribute('aria-label','Save to computer');$('#save').title='Save to computer'
 const downloadFile=$('#save').onclick
@@ -211,7 +211,7 @@ async function compare(original){
  const diff=M.createDiffEditor(node,{automaticLayout:true,readOnly:true})
  diff.setModel({original:left,modified:editor.getModel()})
  const x=document.createElement('button');x.textContent='Close diff';node.append(x);x.onclick=()=>{diff.dispose();left.dispose();node.remove()}
- }catch(e){alert(e.message)}
+ }catch(e){pxToast(e.message)}
 }
 M.registerEditorOpener({openCodeEditor(_,uri,sel){
  const f=model.files.find(f=>session(f).uri.toString()===uri.toString())
@@ -222,6 +222,3 @@ M.registerEditorOpener({openCodeEditor(_,uri,sel){
 }})
 model.files.filter(f=>['js','ts'].includes(f.lang)).forEach(session)
 theme();openFile(model.active);showOutput(true)
-
-
-

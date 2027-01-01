@@ -17,9 +17,9 @@ function dashboard(){
   const now=new Date(), h=now.getHours()
   $('#date').textContent=now.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})
   $('h1').textContent='Good '+(h<12?'morning':h<18?'afternoon':'evening')+', Mohit.'
-  $('time').textContent=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})
+
  }
- clock();setInterval(clock,10000)
+ clock();setInterval(clock,30000)
  function render(){
   document.querySelectorAll('nav button').forEach((button,index)=>button.setAttribute('aria-pressed',String(index===tab)))
   $('#theme').innerHTML=icon(state.dark?'sun':'moon')
@@ -45,7 +45,7 @@ function dashboard(){
    button.setAttribute('aria-pressed',star)
    button.onclick=()=>{
     state.stars=star?state.stars.filter(id=>id!==t.id):[...state.stars,t.id]
-    save();render();grid.children[list.indexOf(t)]?.querySelector('button').focus()
+    save();pxToast(star?'Removed from favorites':'Added to favorites');render();grid.children[list.indexOf(t)]?.querySelector('button').focus()
    }
    if(!meet&&!code&&t.id!=='canvas'&&t.id!=='drop'){
     const remove=document.createElement('button')
@@ -105,9 +105,9 @@ function dashboard(){
  $('form').onsubmit=e=>{
   e.preventDefault()
   const [name,url]=e.target.elements
-  if(!name.value.trim()||!/^https?:\/\//i.test(url.value))return alert('Enter a name and an HTTP or HTTPS URL.')
+  if(!name.value.trim()||!/^https?:\/\//i.test(url.value))return pxToast('Enter a name and an HTTP or HTTPS URL.')
   state.links.push({id:crypto.randomUUID(),name:name.value.trim(),url:url.value,desc:new URL(url.value).hostname})
-  save();modal.close();e.target.reset();$('nav button').click()
+  save();modal.close();pxToast("Shortcut saved");e.target.reset();$('nav button').click()
  }
  render()
 }

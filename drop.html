@@ -1,32 +1,34 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PrimeX Drop</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="primex.css"><link rel="stylesheet" href="drop.css?v=2">
-<body>
-<header><a class="brand" href="./"><span class="mark"></span>PrimeX Drop</a>
-<button id="identity" title="Rename device"></button><button class="round" id="theme" title="Switch theme"></button><button id="help" class="round" title="How it works">?</button></header>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="drop.webmanifest"><meta name="theme-color" content="#08140f"><link rel="apple-touch-icon" href="drop-192.png"><title>PrimeX Drop</title><link rel="icon" href="mark.svg"><link rel="stylesheet" href="primex.css"><link rel="stylesheet" href="drop.css?v=3">
+<link rel="stylesheet" href="toast.css"><script src="toast.js"></script><body>
+<canvas id="waves" aria-hidden="true"></canvas><header><a class="brand" href="./"><span class="mark"></span>PrimeX Drop</a>
+<button id="install" title="Install Drop">Install</button><button id="identity" title="Rename device"></button><button class="round" id="theme" title="Switch theme"></button><button id="help" class="round" title="How it works">?</button></header>
 <main>
 <div class="workspace">
 <section class="radar">
-<div class="bar"><h1>Devices</h1><button id="scanToggle" title="Discover other tabs and devices introduced by paired peers" aria-pressed="true"><i></i>Scanning</button></div>
+<div class="bar"><h1 class="sr">Devices</h1><button id="scanToggle" title="Discover other tabs and devices introduced by paired peers" aria-pressed="true"><i></i>Auto scan</button></div>
 <div id="sky">
 <div class="rings"><div class="beam"></div><div class="pulse"></div></div>
-<div class="me"><img src="plane.svg" alt=""><b>You</b></div>
+<div class="me"><button id="plane" title="Pair a device"><img src="plane.svg" alt=""></button><h2>Ready to share</h2><p>Pair once. Send in either direction.</p></div>
 <div id="satellites"></div></div>
-<div id="pairing"><button id="invite" title="Show pairing QR"><small>Your code</small><strong id="digits">Connecting…</strong></button><button id="copy" title="Copy link" class="round"></button></div>
-<div class="bar controls"><button id="enter">Enter code</button><button id="scan">Scan QR</button><button id="offline">Offline</button></div>
 </section>
-<section class="compose"><div class="bar"><h2>Send</h2><button id="clear" hidden>Clear</button></div>
+<section class="receive drawer" hidden><div class="bar"><h2>Receive</h2></div><div id="bigQR"></div><div id="pairing"><button id="invite" title="Show pairing QR"><small>Your code</small><strong id="digits">Connecting…</strong></button><button id="copy" title="Copy link" class="round"></button></div>
+<div class="bar controls"><button id="enter">Enter code</button><button id="scan">Scan QR</button><button id="offline">Offline</button></div>
+<p>Scan this QR with Drop on the other device or enter its code here.</p><div id="saved"></div></section>
+<section class="compose drawer" hidden><div class="bar"><h2>Send</h2><button id="clear" hidden>Clear</button></div>
 <button id="zone"><span id="stack"><i></i><i></i><i></i></span><strong>Drop files here</strong><small>Browse files or paste from your clipboard</small></button>
 <div id="queue"></div>
 <input type="file" multiple hidden id="files"><input type="file" webkitdirectory hidden id="folder">
 <div class="bar controls"><button id="browse">Files</button><button id="dir">Folder</button><button id="note">Note</button></div>
 <div id="targets"></div><button id="send" class="primary">Choose devices</button>
 </section></div>
-<section class="activity"><div class="bar"><h2>Transfers</h2><button id="mic" aria-pressed="false">Audio</button><button id="cam" aria-pressed="false">Video</button></div>
+<section class="activity drawer" hidden><div class="bar"><h2>Transfers</h2><button id="mic" aria-pressed="false">Audio</button><button id="cam" aria-pressed="false">Video</button></div>
 <div id="live"></div>
 <p id="empty">Incoming and outgoing transfers appear here.</p><div id="jobs"></div></section>
-<footer><span id="ready">Checking offline access…</span><span>Keep both tabs open during transfers.</span></footer></main>
+<div class="dock"><button id="summary"></button><div class="bar"><button id="quick" title="Pair or scan"></button><nav aria-label="Transfer mode"><button id="outbox" aria-pressed="true">Send</button><button id="inbox" aria-pressed="false">Receive</button></nav><button id="past" title="Transfers and history"></button></div></div>
+<footer><span id="ready">Checking offline access…</span><span>History saved on this device</span></footer></main>
 <output hidden role="status"></output>
 <dialog id="sheet"><div class="bar"><h2></h2><button class="round close" title="Close">×</button></div><div id="body"></div></dialog>
 <script src="icons.js"></script><script src="peerjs.min.js"></script><script src="drop-qr.js"></script><script src="drop-zip.js"></script><script src="drop-scan.js"></script>
-<script src="drop.js?v=2"></script><script src="drop-link.js?v=2"></script><script src="drop-files.js?v=2"></script></body></html>
+<script src="drop.js?v=3"></script><script src="drop-link.js?v=3"></script><script src="pill.js"></script><script src="drop-store.js"></script><script src="drop-ui.js"></script><script src="drop-files.js?v=3"></script></body></html>

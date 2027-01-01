@@ -21,7 +21,7 @@ const github=(()=>{
    const profile=await request('/user',null,candidate)
    if(!login.open)return
    token=candidate;user=profile.login;login.close();$('#github').setAttribute('aria-pressed','true');await repositories()
-  }catch(err){alert(err.message)}
+  }catch(err){pxToast(err.message)}
  }
  async function repositories(page=1){
   const repos=await request('/user/repos?per_page=100&sort=updated&page='+page)
@@ -143,7 +143,7 @@ const github=(()=>{
     const created=await call('/git/commits',{message:title,tree:next.sha,parents:[head.sha]},'POST')
     await call('/git/refs/heads/'+encode(ref),{sha:created.sha,force:false},'PATCH')
     box.close()
-    alert('Committed '+created.sha.slice(0,7)+' to '+repo+' · '+ref)
+    pxToast('Committed '+created.sha.slice(0,7)+' to '+repo+' · '+ref)
    }catch(err){
     status.textContent=err.message+' Check GitHub before retrying.'
    }finally{busy=false}
@@ -185,7 +185,7 @@ const github=(()=>{
   const message=prompt('Commit message','Update '+path)?.trim()
   if(!message||!confirm('@'+user+' · '+repository+' · '+branchName+'\n'+(previous?'Replace ':'Create ')+path+' with '+f.name+'?\nOnly this file will be committed. Check for private information first.'))return
   const result=await request(base()+'/contents/'+encode(path),{message,branch:branchName,sha:previous?.sha,content:Buffer.from(body,'utf8').toString('base64')})
-  alert('Committed '+result.commit.sha.slice(0,7)+' to '+repository+' · '+branchName)
+  pxToast('Committed '+result.commit.sha.slice(0,7)+' to '+repository+' · '+branchName)
  }
  return ()=>{
   const actions={}
@@ -304,7 +304,7 @@ function searchWorkspace(){
 }
 extraCommands['Find across files · Ctrl Shift F']=searchWorkspace
 extraCommands['Compare current file with saved disk version']=()=>{
- if(!project?.handle||!current())return alert('Open a laptop folder and choose a file first.')
+ if(!project?.handle||!current())return pxToast('Open a laptop folder and choose a file first.')
  compare(baseline.get(model.active)??'')
 }
 extraCommands['Copy file path']=guard(async()=>{if(current())await navigator.clipboard.writeText(model.active)})

@@ -1,6 +1,6 @@
 'use strict'
 const devices=new Map(),known=new Map(),local=new BroadcastChannel('primex-drop-v2')
-let scanning=true,hub,pending,online=false
+let scanning=localStorage.pxScan!=='false',hub,pending,online=false
 function announce(){
  if(scanning)local.postMessage({code,name:nameTag})
 }
@@ -27,11 +27,12 @@ setInterval(()=>{
  announce();roster()
  for(const [id,k] of known)if(Date.now()-k.time>13500){known.delete(id);renderDevices()}
 },6000)
-$('#scanToggle').onclick=()=>{
+function toggleDiscovery(){
  scanning=!scanning
- const b=$('#scanToggle');b.setAttribute('aria-pressed',scanning);b.lastChild.textContent=scanning?'Scanning':'Scan off'
+ const b=$('#scanToggle');b.setAttribute('aria-pressed',scanning);b.lastChild.textContent=scanning?'Auto scan':'Scan off'
  for(const d of devices.values())if(d.ready)sendMsg(d,{type:'visibility',visible:scanning})
- if(!scanning)known.clear();else announce()
+ localStorage.pxScan=String(scanning)
+ if(!scanning){endCircle();known.clear()}else{announce();reconnectKnown()}
  renderDevices()
 }
 function renderDevices(){
@@ -47,7 +48,7 @@ function renderDevices(){
    e.preventDefault();e.stopPropagation();document.ondragleave()
    if(e.dataTransfer.files.length){add(e.dataTransfer.files);for(const peer of devices.values())peer.selected=peer===d;renderDevices()}
   }
-  b.innerHTML=icon(d.ready?'check':d.pc?'timer':'monitor');b.title=d.name
+  b.innerHTML=icon(d.ready?'user-round':d.pc?'timer':'monitor');b.title=d.name
   b.setAttribute('aria-pressed',!!d.ready&&d.selected)
   node.append(b,el('span',d.name));sky.append(node)
  })
@@ -62,19 +63,19 @@ function renderDevices(){
   b.title=d.ready?'Toggle recipient':'Pair device';targets.append(b)
  }
  if(!entries.length)targets.textContent='Pair by code or QR to send.'
- updateSend()
+ updateSend();updateScene()
 }
 function inspect(d){
  modal(d.name,para(d.ready?'Connected · '+d.id:'Pairing · '+d.id),
  ...(!d.accepted?[btn('Accept connection',()=>approve(d),'primary')]:[]),
- btn('Disconnect',()=>{sheet.close();drop(d)}))
+ btn('Disconnect',()=>{suppressed.add(d.id);sheet.close();drop(d)}))
 }
 function approve(d){
  d.accepted=true;sheet.close();sendMsg(d,{type:'yes'});activate(d)
 }
 function activate(d){
  if(d.closed||!d.remote||!d.accepted||d.ready)return
- d.ready=true;d.selected=true;sendMsg(d,{type:'visibility',visible:scanning});renderDevices();toast(d.name+' connected');roster();recover(d)
+ d.ready=true;d.selected=!d.auto&&!d.passive;rememberDevice(d);sendMsg(d,{type:'visibility',visible:scanning});renderDevices();toast(d.name+' connected');roster();recover(d)
  if(d.initiator){
   for(const kind of ['audio','video'])d.pc.addTransceiver(kind,{direction:'sendrecv'})
   d.pc.setLocalDescription().then(()=>sendMsg(d,{type:'tracks',sdp:d.pc.localDescription.sdp})).catch(()=>toast('Live media unavailable'))
@@ -100,7 +101,7 @@ function attach(d,ch){
  d.ch=ch;ch.binaryType='arraybuffer'
  ch.onopen=()=>{
   if(pending===d){pending=null;sheet.close()}
-  sendMsg(d,{type:'hello',id:code,name:nameTag})
+  identify(d).catch(()=>drop(d))
  }
  ch.onclose=()=>drop(d)
  let chain=Promise.resolve()
@@ -111,7 +112,8 @@ function attach(d,ch){
    const m=JSON.parse(e.data)
    if(m.type==='hello'&&!d.id){
     if(!/^\d{8}$/.test(m.id)||m.id===code||devices.has(m.id)||d.expected&&d.expected!==m.id)return drop(d)
-    d.id=m.id;d.name=String(m.name).slice(0,25);devices.set(d.id,d);known.delete(d.id)
+    d.passive=!!m.auto;d.id=m.id;d.name=String(m.name).slice(0,25);if(!await verifyDevice(d,m)||devices.has(d.id))return drop(d)
+    devices.set(d.id,d);known.delete(d.id)
     renderDevices()
     if(d.accepted)sendMsg(d,{type:'yes'})
     else if(!sheet.open)inspect(d)
@@ -182,30 +184,31 @@ function startHub(){
  if(hub&&!hub.destroyed){if(hub.disconnected)hub.reconnect();return}
  hub=new Peer('pxd2-'+code,{secure:true})
  hub.on('open',()=>{online=true;$('#digits').textContent=code.slice(0,4)+' '+code.slice(4)
+  setTimeout(reconnectKnown,700)
   if(location.hash){const id=location.hash.slice(1);history.replaceState(null,'',location.pathname);connectCode(id)}
  })
  hub.on('connection',socket)
  hub.on('disconnected',()=>{online=false;$('#digits').textContent='Offline'})
  hub.on('error',e=>{
-  if(e.type==='peer-unavailable')toast('Device unavailable. Check the code.')
+  if(e.type==='peer-unavailable'&&![...outgoing.values()].some(d=>d.auto))toast('Device unavailable. Check the code.')
   else if(!online)$('#digits').textContent='Offline'
  })
 }
 window.addEventListener('online',startHub)
-async function connectCode(text){
+async function connectCode(text,auto=false){
  const id=text.split('#').pop().replace(/[\s-]/g,'')
  if(!/^\d{8}$/.test(id)||id===code)return toast('Enter another device’s eight digits.')
  if(devices.has(id))return inspect(devices.get(id))
  const network=known.get(id)?.source!=='tab'
  if(network&&!online){startHub();return toast('Online code unavailable. Use Offline to pair directly.')}
- const d=makePeer(true,network,id);outgoing.set(id,d)
- toast('Connecting to '+id+'…')
+ const d=makePeer(true,network,id);d.auto=auto;outgoing.set(id,d)
+ if(!auto)toast('Connecting to '+id+'…')
  try{
   const msg=await describe(d)
   if(network){
    const c=hub.connect('pxd2-'+id,{reliable:true});socket(c);c.on('open',()=>c.send(msg))
   }else local.postMessage({...msg,to:id})
-  setTimeout(()=>{if(!d.id){drop(d);toast('No connection. Check both devices and retry.')}},25000)
+  setTimeout(()=>{if(!d.id){if(outgoing.get(id)===d)outgoing.delete(id);drop(d);if(!auto)toast('No connection. Check both devices and retry.')}},25000)
  }catch{drop(d);toast('Could not connect.')}
 }
 function offlineMenu(){
@@ -264,6 +267,7 @@ function mediaMessage(d,m){
  if(m.type==='watch'){d.allowed=d.broadcast&&!!m.allow;publish(d);return}
  if(!m.active){d.request?.remove();d.figure?.remove();d.figure=null;return}
  if(d.figure||d.request?.isConnected)return
+ showActivity()
  const row=d.request=el('div','','item')
  row.append(el('span',d.name+' · Live audio / video'),btn('Watch',()=>{row.remove();sendMsg(d,{type:'watch',allow:true});showStream(d)},'primary'),btn('Dismiss',()=>row.remove()))
  $('#live').append(row)

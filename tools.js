@@ -71,7 +71,7 @@ async function sourceControl(){
  }
  choose('Local Git · '+head,Object.fromEntries(Object.entries(actions).map(([key,fn])=>[key,guard(fn)])))
 }
-function guard(fn){return async()=>{try{await fn()}catch(e){alert(e.message)}}}
+function guard(fn){return async()=>{try{await fn()}catch(e){pxToast(e.message)}}}
 $('#history').onclick=()=>accountMenu()
 let activeTest
 const results=new Map()
@@ -111,7 +111,7 @@ function renderTests(){
  add.onclick=async()=>{
   let n=1,name='example.test.js'
   while(file(name))name='example'+(++n)+'.test.js'
-  const sample={name,lang:'js',body:'function sum(a, b) { return a + b; }\nconsole.assert(sum(2, 3) === 5, "Unexpected sum");\n'};try{await createOnDisk(name,false,sample.body)}catch(e){alert(e.message);return}model.files.push(sample)
+  const sample={name,lang:'js',body:'function sum(a, b) { return a + b; }\nconsole.assert(sum(2, 3) === 5, "Unexpected sum");\n'};try{await createOnDisk(name,false,sample.body)}catch(e){pxToast(e.message);return}model.files.push(sample)
   openFile(name);renderTests()
  }
  pane.append(add)
@@ -163,7 +163,7 @@ const extraCommands={
 const points=new Map()
 function debug(){
  if(running||!current())return
- if(current().lang!=='js')return alert('Step debugging supports ES5 JavaScript. Use Run for other files.')
+ if(current().lang!=='js')return pxToast('Step debugging supports ES5 JavaScript. Use Run for other files.')
  showOutput(true);startedAt=performance.now();log.replaceChildren()
  execute({...current(),lang:'debug',points:[...(points.get(current())||[])]}).catch(e=>{print(e.message,true);stop('Debug failed')})
 }
@@ -219,4 +219,3 @@ window.addEventListener('keydown',e=>{
  if(e.key==='F5'){e.preventDefault();if(!$('#debugBar').hidden)resume('continue');else debug()}
  if(e.ctrlKey&&e.key==='`'){e.preventDefault();terminal()}
 })
-

@@ -14,7 +14,7 @@ function fileRow(f){
 }
 function updateSend(){
  const peers=selectedPeers().length
- $('#send').textContent=!peers?'Pair a device':!queue.length?'Choose files':'Send '+size(queue.reduce((n,f)=>n+f.size,0))+' to '+peers+(peers===1?' device':' devices')
+ $('#send').textContent=!peers?([...devices.values()].some(d=>d.ready)?'Select a recipient':'Pair a device'):!queue.length?'Choose files':'Send '+size(queue.reduce((n,f)=>n+f.size,0))+' to '+peers+(peers===1?' device':' devices')
 }
 function renderQueue(){
  const list=$('#queue')
@@ -32,7 +32,7 @@ function renderQueue(){
 }
 function add(list){
  if(queue.length+list.length>200)return toast('Choose up to 200 files at once.')
- queue.push(...list);renderQueue()
+ queue.push(...list);renderQueue();openDrawer('.compose')
 }
 $('#clear').onclick=()=>{queue=[];renderQueue()}
 for(const [id,b] of [['#files','#browse'],['#folder','#dir']]){
@@ -51,7 +51,7 @@ document.onpaste=e=>{
  else if(e.clipboardData.getData('text'))note(e.clipboardData.getData('text'))
 }
 function newJob(d,id,items,files){
- const j={id,d,items,files,total:items.reduce((n,f)=>n+f.size,0),pos:0,ack:0,index:0,offset:0,parts:[],received:[],urls:[],run:0}
+ const j={id,d,items,files,temporary:!primaryTab,total:items.reduce((n,f)=>n+f.size,0),pos:0,ack:0,index:0,offset:0,parts:[],received:[],urls:[],run:0}
  jobs.set(id,j)
  const box=j.box=el('div','','job'),row=el('div','','bar')
  j.buttons=el('div','','bar');j.info=el('small');j.progress=el('progress');j.progress.max=1
@@ -67,42 +67,45 @@ function state(j,text,...buttons){
  j.info.textContent=text;j.buttons.replaceChildren(...buttons)
  if(!j.done)j.buttons.append(btn('Cancel',()=>{msg(j,'cancel');clearJob(j)}))
 }
-async function cleanup(j){
- await j.writer?.abort().catch(()=>{})
- for(const url of j.urls)URL.revokeObjectURL(url)
- if(j.root)for(const path of j.paths)await j.root.removeEntry(path).catch(()=>{})
-}
 function clearJob(j){
- j.run++;j.done=true;j.box.remove();jobs.delete(j.id);cleanup(j)
+ j.run++;j.done=true;j.box.remove();jobs.delete(j.id);for(const u of j.urls)URL.revokeObjectURL(u);eraseJob(j).catch(()=>toast('Could not clear local history.'))
  $('#empty').hidden=!!jobs.size
 }
-function finish(j){
+function finish(j,restored=false){
+ if(!restored)saveFinished(j)
  j.done=true;j.progress.value=1
- state(j,j.files?'Delivered':'Received · Save before closing',btn('Clear',()=>clearJob(j)))
+ state(j,j.files?'Delivered':'Received',btn('Clear',()=>clearJob(j)))
  if(!j.files&&j.total<1024**3&&(j.items.length>1||j.items[0].name.includes('/')))j.buttons.prepend(btn('Save ZIP',e=>bundle(j.received,e.currentTarget)))
 }
 function offer(j){
  j.run++;state(j,'Waiting for approval')
  msg(j,'offer',{items:j.items})
 }
-$('#send').onclick=()=>{
+$('#send').onclick=async()=>{
  const peers=selectedPeers()
- if(!peers.length)return $('#invite').click()
+ if(!peers.length&&[...devices.values()].some(d=>d.ready))return toast('Select a device above.')
+ if(!peers.length)return openDrawer('.receive')
  if(!queue.length)return $('#files').click()
  const items=queue.map(f=>({name:(f.webkitRelativePath||f.name).slice(-240),size:f.size}))
  if(JSON.stringify(items).length>19000)return toast('Split these long file names into smaller batches.')
- for(const d of peers)offer(newJob(d,uid(),items,queue.slice()))
+ const batch=queue.slice()
+ showActivity()
+ for(const d of peers){
+  const j=newJob(d,uid(),items,batch)
+  state(j,'Preparing transfer…');await saveOutgoing(j)
+  if(!j.done&&d.ready)offer(j)
+ }
  $('.activity').scrollIntoView({block:'nearest'})
 }
 function interrupted(d){
  d.request?.remove()
  for(const j of jobs.values())if(j.d===d&&!j.done){
   j.run++
-  state(j,'Interrupted · Reconnect both tabs to resume',...(d.online?[btn('Reconnect',()=>connectCode(d.id))]:[]),btn('Offline',offlineMenu))
+  state(j,'Interrupted · Reconnect to resume',...(d.online?[btn('Reconnect',()=>connectCode(d.id))]:[]),btn('Offline',offlineMenu))
  }
 }
 function recover(d){
- for(const j of jobs.values())if(j.d.id===d.id&&!j.done){
+ for(const j of jobs.values())if(j.d.id===d.id&&!j.done&&j.d.key?.x===d.key?.x&&j.d.key?.y===d.key?.y){
   j.d=d
   if(j.files)state(j,'Device reconnected. Verify before resuming.',btn('Resume',()=>offer(j)))
   else state(j,'Connected · Waiting for sender')
@@ -162,10 +165,10 @@ async function accept(j){
  if(!j.d.ready)return
  state(j,'Preparing storage…')
  if(!j.accepted){
-  try{j.root=await navigator.storage.getDirectory();j.paths=[]}catch{}
+  if(!primaryTab)j.temporary=true
   const estimate=await navigator.storage?.estimate?.().catch(()=>null)
-  if(j.root&&estimate&&estimate.quota-estimate.usage<j.total)return state(j,'Free more browser storage to accept '+size(j.total),btn('Retry',()=>accept(j)))
-  if(!j.root&&j.total>256*1024**2)return state(j,'Large transfers require browser file storage. Try a regular Chrome tab.')
+  if(!j.temporary&&estimate&&estimate.quota-estimate.usage<j.total)return state(j,'Free more browser storage to accept '+size(j.total),btn('Retry',()=>accept(j)))
+  if(j.temporary&&j.total>256*1024**2)return state(j,'Large transfers require browser file storage. Try a regular Chrome tab.')
  }
  if(j.done||!j.d.ready)return
  j.accepted=true;j.writing=true;active(j)
@@ -177,33 +180,27 @@ async function receiveChunk(d,data){
  if(!j||j.files||j.d!==d||!j.writing||j.done)return
  const bytes=new Uint8Array(data,36)
  if(j.offset+bytes.length>j.items[j.index].size)throw Error()
- if(j.root){
-  if(!j.writer){
-   const path='pxdrop-'+uid()
-   j.paths.push(path);j.handle=await j.root.getFileHandle(path,{create:true})
-   j.writer=await j.handle.createWritable()
-  }
- }
  j.parts.push(bytes)
- if(j.writer&&(j.parts.length>=24||j.offset+bytes.length===j.items[j.index].size)){
-  await j.writer.write(new Blob(j.parts))
-  j.parts=[]
- }
  j.offset+=bytes.length;j.pos+=bytes.length
+ if(!j.temporary&&(j.parts.length>=24||j.offset===j.items[j.index].size))await saveBlock(j)
  if(j.pos-j.ack>=chunk*12){j.ack=j.pos;msg(j,'ack',{pos:j.pos});progress(j)}
 }
 async function completeFile(j){
  const f=j.items[j.index]
  if(!f||j.offset!==f.size)throw Error()
- let blob
- if(j.writer){await j.writer.close();j.writer=null;blob=await j.handle.getFile()}
- else blob=new Blob(j.parts,{type:'application/octet-stream'})
- j.parts=[];j.offset=0;j.index++;j.received.push({name:f.name,blob})
+ const blob=j.temporary?new Blob(j.parts):await readFile(j,j.index)
+ if(blob.size!==f.size)throw Error('Incomplete file')
+ j.parts=[];j.offset=0;j.index++;showFile(j,f,blob)
+ if(!j.temporary)await saveDrop('transfers',j.id,record(j))
+ msg(j,'ack',{pos:j.pos});progress(j)
+}
+function showFile(j,f,blob){
+ j.received.push({name:f.name,blob})
  const row=fileRow(f),a=el('a','Save','save')
  a.download=f.name.split('/').pop();a.href=URL.createObjectURL(blob);j.urls.push(a.href);row.append(a)
  if(/\.txt$/i.test(f.name)&&f.size<200000)row.append(btn('Copy',async()=>copyText(await blob.text())))
  if(/\.(png|jpg|jpeg|webp|gif)$/i.test(f.name)&&f.size<12000000){const img=el('img');img.src=a.href;row.prepend(img)}
- j.box.append(row);msg(j,'ack',{pos:j.pos});progress(j)
+ j.box.append(row)
 }
 async function fileMessage(d,m){
  if(!/^[a-f0-9-]{36}$/.test(m.id))return
@@ -215,7 +212,7 @@ async function fileMessage(d,m){
   if(j?.done)return msg(j,'saved')
   if(!j)j=newJob(d,m.id,m.items)
   state(j,j.accepted?'Resume at '+size(j.pos)+'?':'Check the files before accepting',btn(j.accepted?'Resume':'Accept',()=>accept(j),'primary'))
-  toast('Incoming from '+d.name);return
+  showActivity();toast('Incoming from '+d.name);return
  }
  if(!j||j.done)return
  if(m.type==='cancel'){clearJob(j);toast('Transfer canceled');return}
@@ -254,9 +251,4 @@ async function bundle(batch,b){
  }catch{toast('Could not create ZIP. Save files separately.')}
  finally{b.textContent='Save ZIP';b.disabled=false}
 }
-window.onbeforeunload=e=>{
- if([...jobs.values()].some(j=>!j.done||!j.files)||Object.values(own).some(Boolean)){e.preventDefault();e.returnValue=true}
-}
-window.addEventListener('pagehide',()=>{for(const j of jobs.values())cleanup(j)})
-renderDevices();announce()
-if(navigator.onLine)startHub();else $('#digits').textContent='Offline'
+bootDrop()

@@ -127,3 +127,39 @@ article:not(.featured) a{width:100%}
 }
 
 .dropArt{position:absolute;top:calc(var(--art)*.56);left:50%;width:calc(var(--art)*.8);transform:translate(-50%,-50%);transition:transform .4s var(--ease)}.dropCard:hover .dropArt{transform:translate(-46%,-54%)}.dropCard .camera svg{fill:none;stroke-width:2}
+
+#landscape,#conditions,body:has(#landscape img):after{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+#landscape{overflow:hidden}
+#landscape img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% 25%;will-change:transform}
+#landscape img:nth-child(n+2){mask-image:linear-gradient(#000 82%,transparent)}
+#landscape[data-phase=day] img:nth-child(n+2){filter:hue-rotate(140deg) saturate(.58)}
+#landscape[data-phase=morning] img:nth-child(n+2){filter:hue-rotate(24deg) saturate(.68)}
+#landscape[data-weather=rain],#landscape[data-weather=storm]{filter:saturate(.4) brightness(.77)}
+#landscape[data-weather=fog],#landscape[data-weather=snow]{filter:saturate(.42) contrast(.65)}
+body:has(#landscape img):after{content:'';background:linear-gradient(95deg,#071414cc,transparent 73%),linear-gradient(transparent 40%,#081311b8)}
+body.light:has(#landscape img):after{background:linear-gradient(95deg,#fff8e7cf,transparent 75%),linear-gradient(transparent 60%,#ffead374)}
+body:has(#landscape img):before{background:var(--bg)}
+#landscape[data-phase=night]{background:#0c181d}
+#landscape:not([data-phase=night]){background:#743c30}
+#landscape[data-phase=day]{background:#174648}
+.weatherLine{display:flex;align-items:center;gap:12px;margin-top:12px}
+#weather{height:36px;font-size:14px;background:#ffffff19;color:inherit;backdrop-filter:blur(14px);padding:0 14px;border-radius:24px}
+#weather:before{content:'';height:8px;width:8px;border:2px solid currentColor;border-radius:50%}
+#credit{font-size:12px;text-decoration:underline}
+.date{opacity:1;gap:6px}
+time{display:flex;align-items:center}
+time:before{margin:0 2px}
+time canvas{width:136px;height:31px}
+#cards article{backdrop-filter:blur(21px) saturate(135%);background:linear-gradient(140deg,#202422b5,#171c18ce);border-color:#ffffff32}
+#cards .featured{background:radial-gradient(ellipse at 70% 125%,#5964277a,transparent 70%),#181c18b8}
+#cards .codeCard{background:radial-gradient(ellipse at 70% 125%,#36664a99,transparent 70%),#151d18b8}
+#cards .canvasCard{background:radial-gradient(ellipse at 70% 125%,#6056717a,transparent 70%),#1c1b21b8}
+.light #cards article{background:#fffdf3b8;border-color:#fff8}
+@media(max-width:700px){
+ #landscape img{object-position:69% 15%}
+ time canvas{width:97px;height:23px}
+ .date{font-size:12px;gap:4px}
+ #weather{height:34px;font-size:12px}
+ body:has(#landscape img):after{background:linear-gradient(107deg,#081417d9,transparent 95%)}
+ body.light:has(#landscape img):after{background:linear-gradient(107deg,#fffceac9,transparent 90%)}
+}

@@ -24,3 +24,5 @@ Keep the desktop header full width. The right sidebar runs from below it to the 
 ## Publishing and source control
 
 Publish approved PrimeX website updates to mohit1465/primex on main. This is separate from editor users saving their own work. PrimeX Code must use the individual user’s chosen GitHub account, repository and branch for confirmed commits. Never use the website repository as a default target.
+
+Load toast.css and toast.js for shared dismissible status notifications. Call window.pxToast(message) for transient feedback. Respect reduced motion in dashboard and Drop effects.

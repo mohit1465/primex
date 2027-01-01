@@ -23,10 +23,7 @@ function button(label,symbol,fn){
  const b=document.createElement('button')
  b.title=label;b.setAttribute('aria-label',label);b.innerHTML=icon(symbol);b.onclick=fn;return b
 }
-let notice
-function toast(text){
- const el=$('output');el.hidden=false;el.textContent=text;clearTimeout(notice);notice=setTimeout(()=>el.hidden=true,3200);el.onclick=()=>el.hidden=true
-}
+const toast=pxToast
 function ask(label,value,fn){
  const d=$('dialog'),input=$('textarea')
  $('dialog h2').textContent=label;input.value=value||'';input.required=false
