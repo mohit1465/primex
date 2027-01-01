@@ -2,7 +2,7 @@ const $=selector=>document.querySelector(selector)
 function icon(name){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>'}
 document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon))
 const modes={html:'HTML',css:'CSS',js:'JavaScript',ts:'TypeScript',py:'Python',sql:'SQLite',lua:'Lua',json:'JSON',md:'Markdown',svg:'SVG',c:'C',cpp:'C++',cs:'C#',go:'Go',java:'Java',kt:'Kotlin',jsx:'JSX',php:'PHP',rb:'Ruby',rs:'Rust',sh:'Shell',swift:'Swift',xml:'XML',yaml:'YAML',scss:'SCSS',dart:'Dart',ps1:'PowerShell',r:'R',pl:'Perl',txt:'Plain text'}
-const aceModes={js:'javascript',ts:'typescript',py:'python',md:'markdown',svg:'xml',cpp:'c_cpp',c:'c_cpp',cs:'csharp',go:'golang',kt:'kotlin',rb:'ruby',rs:'rust',ps1:'powershell',pl:'perl',txt:'text'}
+
 const samples={
  'index.html':`<!doctype html>
 <html lang="en">
@@ -67,80 +67,106 @@ console.log('Clock running');`,
  'query.sql':"SELECT 'PrimeX' AS workspace, 6 * 7 AS answer;\n"
 }
 const storageKey='primex-code-1'
-const infer=name=>{const ext=name.split('.').pop().toLowerCase();return Object.hasOwn(modes,ext)?ext:({htm:'html',mjs:'js',yml:'yaml',h:'c'})[ext]||'txt'}
+const infer=name=>{const ext=name.split('.').pop().toLowerCase();return Object.hasOwn(modes,ext)?ext:({htm:'html',mjs:'js',yml:'yaml',h:'c',cc:'cpp',cxx:'cpp',hpp:'cpp'})[ext]||'txt'}
 const model=JSON.parse(localStorage.getItem(storageKey)||'null')||{
  files:Object.entries(samples).map(([name,body])=>({name,body,lang:infer(name)})),
  active:'index.html',tabs:['index.html','style.css','app.js'],wrap:true,size:15,
  light:JSON.parse(localStorage.getItem('primex')||'{}').dark===false
 }
-const sessions=new Map()
+model.dirs??=[]
+model.live??=true
+const sessions=new Map(),states=new Map(),folded=new Set()
 const file=name=>model.files.find(item=>item.name===name)
 const current=()=>file(model.active)
-const editor=ace.edit('editor')
-ace.config.set('basePath','editor')
-editor.setOptions({fontSize:model.size,fontFamily:'Consolas, monospace',showPrintMargin:false,enableBasicAutocompletion:true,enableLiveAutocompletion:true,scrollPastEnd:.3,displayIndentGuides:true})
-editor.renderer.setPadding(14)
-editor.renderer.setScrollMargin(14,14)
-new ResizeObserver(()=>editor.resize()).observe($('#editor'))
-for(const [key,label] of Object.entries(modes))$('#language').add(new Option(label,key))
+const lang=f=>({js:'javascript',ts:'typescript',md:'markdown',py:'python',svg:'xml',cs:'csharp',kt:'kotlin',jsx:'javascript',rb:'ruby',rs:'rust',sh:'shell',ps1:'powershell',txt:'plaintext',pl:'perl'})[f.lang]||f.lang
+const M=monaco.editor
+M.defineTheme('graphite',{base:'vs-dark',inherit:true,rules:[],colors:{'editor.background':'#191B19','editor.lineHighlightBackground':'#232622','editorCursor.foreground':'#D4FB51','editorLineNumber.activeForeground':'#D4FB51'}})
+const editor=M.create($('#editor'),{model:null,automaticLayout:true,fontSize:model.size,fontFamily:'Consolas,monospace',wordWrap:model.wrap?'on':'off',multiCursorModifier:'alt',padding:{top:14},minimap:{enabled:false},scrollBeyondLastLine:false,bracketPairColorization:{enabled:true},fixedOverflowWidgets:true})
+for(const defaults of [monaco.languages.typescript.javascriptDefaults,monaco.languages.typescript.typescriptDefaults]){
+ defaults.setEagerModelSync(true)
+ defaults.setCompilerOptions({allowJs:true,allowNonTsExtensions:true,target:99,moduleResolution:2,module:99})
+}
+emmetMonaco.emmetHTML(monaco);emmetMonaco.emmetCSS(monaco)
+new ResizeObserver(()=>editor.updateOptions({minimap:{enabled:model.map!==false&&$('#editor').clientWidth>620}})).observe($('#editor'))
 function theme(){
  document.body.classList.toggle('light',model.light)
- editor.setTheme('ace/theme/'+(model.light?'textmate':'tomorrow_night'))
+ M.setTheme(model.light?'vs':'graphite')
  $('#theme').innerHTML=icon(model.light?'moon':'sun')
 }
 function persist(){
  try{localStorage.setItem(storageKey,JSON.stringify(model));$('#saveState').textContent='Saved locally'}
- catch{$('#saveState').textContent='Storage full';$('#details').textContent='Not saved · Download ZIP'}
+ catch{$('#saveState').textContent='Storage full · Export ZIP'}
 }
-let timer
+let timer,liveTimer
 function stats(){
- const pos=editor.getCursorPosition()
- $('#cursor').textContent='Ln '+(pos.row+1)+', Col '+(pos.column+1)
- $('#details').textContent=editor.session.getLength()+' lines · UTF-8'
+ const pos=editor.getPosition()
+ if(pos)$('#cursor').textContent='Ln '+pos.lineNumber+', Col '+pos.column
 }
-function configure(session,f){
- session.setUseWorker(false)
- session.setMode('ace/mode/'+(aceModes[f.lang]||f.lang))
- session.setUseWrapMode(model.wrap);session.setTabSize(2)
-}
-function openFile(name){
- const f=file(name)
- model.active=name
- if(!model.tabs.includes(name))model.tabs.push(name)
+editor.onDidChangeCursorPosition(stats)
+function session(f){
  if(!sessions.has(f)){
-  const s=ace.createEditSession(f.body)
-  configure(s,f)
-  s.on('change',()=>{
+  const s=M.createModel(f.body,lang(f),monaco.Uri.file('/'+f.name))
+  s.updateOptions({tabSize:2})
+  s.onDidChangeContent(()=>{
    f.body=s.getValue()
    $('#saveState').textContent='Saving…'
-   clearTimeout(timer);timer=setTimeout(persist,240);stats()
+   clearTimeout(timer);timer=setTimeout(persist,240)
+   clearTimeout(liveTimer);liveTimer=setTimeout(()=>refresh(f),450)
   })
-  s.selection.on('changeCursor',stats)
   sessions.set(f,s)
  }
- editor.setSession(sessions.get(f))
- $('#language').value=f.lang
- $('#wrap').setAttribute('aria-pressed',String(model.wrap))
+ return sessions.get(f)
+}
+function openFile(name){
+ for(const d of folded)if(name.startsWith(d+"/"))folded.delete(d)
+ if(editor.getModel())states.set(editor.getModel(),editor.saveViewState())
+ model.active=name
+ if(!model.tabs.includes(name))model.tabs.push(name)
+ const s=session(current())
+ editor.setModel(s);if(states.has(s))editor.restoreViewState(states.get(s))
+ $('#language').textContent=modes[current().lang]+' ⌄'
+ $('#crumb').textContent=name.replaceAll('/',' › ')
+ $('#crumb').title=name
  drawFiles();stats();persist()
 }
 function drawFiles(){
  const tree=$('#tree'),tabs=$('#tabs')
  tree.replaceChildren();tabs.replaceChildren()
- for(const f of model.files){
-  const b=document.createElement('button')
-  b.className='file'+(model.active===f.name?' active':'')
-  b.style.setProperty('--tint',({html:'#ff9569',css:'#7bcaff',js:'#ffe37c',py:'#afabff',sql:'#7ae2be'})[f.lang]||'var(--accent)')
-  b.innerHTML=icon(f.lang==='json'?'file-json':'file-code-2')+'<span></span>'
-  b.querySelector('span').textContent=b.title=f.name
-  b.onclick=()=>{openFile(f.name);document.body.classList.remove('drawer')}
-  tree.append(b)
+ const roots=new Map()
+ for(const path of [...model.dirs.map(d=>d+'/'),...model.files.map(f=>f.name)]){
+  let level=roots
+  for(const part of path.split('/').filter(Boolean)){
+   if(!level.has(part))level.set(part,new Map())
+   level=level.get(part)
+  }
  }
+ function render(nodes,prefix='',depth=0){
+  for(const [part,children] of [...nodes].sort(([a],[b])=>Number(!!file(prefix+a))-Number(!!file(prefix+b))||a.localeCompare(b))){
+   const path=prefix+part,f=file(path),b=document.createElement('button')
+   b.className='file'+(path===model.active?' active':'')
+   b.style.paddingLeft=8+depth*14+'px'
+   b.style.setProperty('--tint',f?({html:'#ff9569',css:'#7bcaff',js:'#ffe37c',py:'#afabff',sql:'#7ae2be'})[f.lang]||'var(--accent)':'var(--muted)')
+   b.innerHTML=(f?icon('file-code-2'):(folded.has(path)?'› ':'⌄ ')+icon('folder-open'))+'<span></span>'
+   b.querySelector('span').textContent=part;b.title=path;b.dataset.path=path
+   b.onclick=()=>{
+    if(f){openFile(path);document.body.classList.remove('drawer')}
+    else{if(folded.has(path))folded.delete(path);else folded.add(path);drawFiles()}
+   }
+   b.oncontextmenu=e=>{e.preventDefault();treeMenu(path,f)}
+   b.ondblclick=()=>inline(path,'rename')
+   tree.append(b)
+   if(!f&&!folded.has(path))render(children,path+'/',depth+1)
+  }
+ }
+ render(roots)
+
+
  for(const name of model.tabs){
   const tab=document.createElement('div'),active=name===model.active
   tab.className='tab'+(active?' active':'')
   const b=document.createElement('button'),x=document.createElement('button')
   b.innerHTML=icon('file-code-2')+'<span></span>'
-  b.querySelector('span').textContent=b.title=name
+  b.querySelector('span').textContent=name.split("/").pop();b.title=name
   b.onclick=()=>openFile(name)
   x.innerHTML=icon('x');x.title='Close '+name;x.setAttribute('aria-label',x.title)
   x.disabled=model.tabs.length===1
@@ -152,56 +178,15 @@ function drawFiles(){
  }
  $('#tabs .active')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
-$('#language').onchange=e=>{current().lang=e.target.value;configure(editor.session,current());persist();drawFiles()}
-$('#wrap').onclick=()=>{
- model.wrap=!model.wrap
- for(const s of sessions.values())s.setUseWrapMode(model.wrap)
- openFile(model.active)
-}
-for(const id of ['undo','redo'])$('#'+id).onclick=()=>editor[id]()
-for(const id of ['larger','smaller'])$('#'+id).onclick=()=>{
- model.size=Math.max(11,Math.min(28,model.size+(id==='larger'?1:-1)))
- editor.setFontSize(model.size);persist()
-}
-$('#theme').onclick=()=>{model.light=!model.light;theme();persist()}
-$('#find').onclick=()=>editor.execCommand('replace')
 const mobile=()=>matchMedia('(max-width:820px)').matches
 $('#sidebar').onclick=()=>{
  document.body.classList.remove(mobile()?'collapsed':'drawer')
  document.body.classList.toggle(mobile()?'drawer':'collapsed')
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('aside,#sidebar,dialog'))document.body.classList.remove('drawer')})
-const modal=$('dialog'),field=$('dialog input')
-function filePrompt(rename){
- $('dialog h2').textContent=rename?'Rename file':'New file'
- $('dialog .primary').textContent=rename?'Rename':'Create'
- $('dialog p').textContent=''
- field.value=rename?model.active:''
- modal.showModal();field.focus();field.select()
- $('form').onsubmit=e=>{
-  e.preventDefault()
-  const name=field.value.trim()
-  if(!name||/[\\/:*?"<>|]/.test(name)||['.','..'].includes(name)||file(name)){
-   $('dialog p').textContent='Choose a unique file name without path separators.';return
-  }
-  if(rename){
-   const f=current()
-   model.tabs=model.tabs.map(n=>n===f.name?name:n)
-   f.name=name;f.lang=infer(name);configure(editor.session,f)
-  }else model.files.push({name,lang:infer(name),body:''})
-  modal.close();document.body.classList.remove('drawer');openFile(name);editor.focus()
- }
-}
-$('#close').onclick=()=>modal.close()
-modal.onclick=e=>{if(e.target===modal&&!modal.getBoundingClientRect().containsPoint?.(e)){
- const r=modal.getBoundingClientRect()
- if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()
-}}
-$('#add').onclick=()=>filePrompt(false)
-$('#rename').onclick=()=>filePrompt(true)
 $('#remove').onclick=()=>{
  if(!confirm('Delete '+model.active+' from this browser?'))return
- sessions.delete(current());model.files=model.files.filter(f=>f.name!==model.active)
+ sessions.get(current())?.dispose();sessions.delete(current());model.files=model.files.filter(f=>f.name!==model.active)
  model.tabs=model.tabs.filter(t=>t!==model.active)
  if(!model.files.length)model.files.push({name:'untitled.js',lang:'js',body:''})
  openFile(model.tabs.at(-1)||model.files[0].name)
@@ -213,7 +198,7 @@ function download(blob,name){
 $('#save').onclick=()=>download(new Blob([current().body]),model.active)
 $('#archive').onclick=async()=>{
  const zip=new JSZip()
- for(const f of model.files)zip.file(f.name,f.body)
+ for(const d of model.dirs)zip.folder(d);for(const f of model.files)zip.file(f.name,f.body)
  download(await zip.generateAsync({type:'blob'}),'PrimeX-Code.zip')
 }
 $('#upload').onclick=()=>$('#import').click()
@@ -221,7 +206,7 @@ $('#import').onchange=async e=>{
  for(const source of e.target.files){
   if(source.size>1500000){alert('Choose a text file under 1.5 MB.');continue}
   let name=source.name
-  while(file(name))name='copy-'+name
+  while(paths().some(p=>inside(p,name)))name='copy-'+name
   model.files.push({name,lang:infer(name),body:await source.text()})
   openFile(name)
  }
@@ -240,4 +225,5 @@ splitter.onkeydown=e=>{
  if(e.key.startsWith('Arrow')){e.preventDefault();resize(parseFloat(getComputedStyle(document.body).getPropertyValue('--pane'))+(['ArrowLeft','ArrowUp'].includes(e.key)?4:-4))}
 }
 window.addEventListener('pagehide',persist)
-theme();openFile(model.active)
+
+

@@ -50,4 +50,11 @@ Plan for large initial downloads, especially for translation. Processing speed a
 
 ## PrimeX Code
 
-Open code.html over HTTP or HTTPS. The explorer, editor and output share an edge-to-edge workspace. Run with Ctrl+Enter. HTML, CSS and linked JavaScript use the preview. Standalone JavaScript, TypeScript, SQLite, Lua, JSON and Python use the console. Python downloads Pyodide on demand. Other syntax modes may only support editing. Projects stay in browser storage. Export a ZIP for backup.
+Use code.html over HTTP or HTTPS. The editor loads Monaco and Emmet from editor/. Ctrl or Cmd + Shift + P opens commands. Ctrl or Cmd + P opens files. Use Alt + click for additional cursors, Ctrl or Cmd + D for the next match, F12 for definitions, F2 for symbol rename and Shift + Alt + F for formatting. Language services vary by language. JavaScript and TypeScript have the most complete support.
+
+Open folder adds a browser copy to the existing workspace. Each import accepts up to 400 supported text files or 2 MB. Hidden entries, dependency and build directories are skipped. Use paths like src/main.cpp or right-click folders. Browser storage is origin-specific and limited. Export a ZIP before clearing data. Ctrl or Cmd + S saves the current file to disk where supported. Browser-only renames and deletes leave originals untouched. Reopening the page drops directory handles.
+
+Ctrl or Cmd + Enter runs the current file. Live updates refresh local HTML and linked CSS and JavaScript, SVG and Markdown after edits. Preview scripts run in a sandbox. Only open trusted projects. Standalone JS, TS, SQLite, Lua, JSON and Python run locally. Python downloads Pyodide on demand. For C, C++, Java (use Main), C#, Go, Ruby, Rust, Swift, PHP, Bash, Perl and R, each run requires confirmation to send the active source and input to Wandbox. Keep private code local. Compiler availability depends on that service.
+
+The sidebar provides local Git staging, commits, branch switching and historical file diffs in IndexedDB, separate from laptop Git. Commit before switching. The test explorer runs standalone .test.js, .spec.js and TypeScript equivalents. Use console.assert or throw to fail. F5 starts the ES5 JavaScript step debugger with gutter breakpoints. The workspace terminal (Ctrl + backtick) accepts help, ls, cat, run, open, test, tasks and git. Browser tasks use tasks.json with {"tasks":[{"label":"Run hello","file":"hello.py"}]}. Native shell commands and desktop extensions are unavailable. Profiles are device-local.
+
